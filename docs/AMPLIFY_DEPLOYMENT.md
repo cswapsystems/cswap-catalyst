@@ -39,3 +39,40 @@ The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) identifie
 ## Mainnet remains gated
 
 The application includes Preprod-only identities and wallet guards. Mainnet requires reviewed mainnet contracts, manifests, credentials, network handling and acceptance testing. Changing only `NEXT_PUBLIC_CARDANO_NETWORK` is insufficient; do not enable automatic mainnet publication on that basis.
+
+### Separate mainnet branch
+
+The remote `mainnet` branch previously pointed to an obsolete September 2026
+snapshot. New mainnet preparation starts from the current `main` source, not
+from that older code. Amplify must connect `preprod` to the Preprod website and
+`mainnet` to a **separate** mainnet website/branch. Do not repoint the existing
+Preprod app or domain at `mainnet`. The `main` branch may continue to build for
+Preprod, but it is not the mainnet publication branch.
+
+The repository buildspec dispatches on Amplify's `AWS_BRANCH`. A `mainnet`
+build requires `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`; `main` and `preprod`
+require `preprod`. Unknown branches fail rather than silently publishing a
+Preprod or Mainnet bundle. Set the Cardano network and a **network-matched**
+server-side Blockfrost project ID as branch overrides in the confirmed Amplify
+application; app-level variables can otherwise be inherited by both branches.
+The project ID must never be prefixed `NEXT_PUBLIC_`.
+
+For now, `npm run build:mainnet` intentionally fails even with the network set.
+There are no reviewed mainnet Marketplace/DEX manifests, and wallet, signing,
+registry, vault, explorer and transaction code still contains Preprod-only
+paths. That failure prevents a mainnet branch push from publishing the current
+testnet identities. Do not remove it until the following are complete:
+
+1. Audit and approve the intended contracts and economic/authority model.
+2. Deploy fresh mainnet Marketplace and DEX identities using protected mainnet
+   signing keys; record and independently verify their manifests and reference
+   UTxOs. Never copy Preprod token IDs or addresses into mainnet config.
+3. Make every browser and server chain path use the same explicit network;
+   reject mismatched wallet network IDs and addresses before build and sign.
+4. Add mainnet-specific unit, browser, on-chain and deployment-verification
+   acceptance tests, including real extension and account-switch checks.
+5. Verify the Amplify account, branch mapping, branch overrides, build logs,
+   hosted commit, domain, and rollback procedure before enabling publication.
+
+No mainnet contract deployment, AWS branch configuration, or website publication
+is performed by creating or pushing the Git branch.

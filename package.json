@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:preprod": "node scripts/build-preprod.mjs",
+    "build:mainnet": "node scripts/build-mainnet.mjs",
     "start": "next start",
     "lint": "eslint",
     "test:marketplace": "node --experimental-strip-types --test tests/marketplace.test.mjs tests/marketplace-deployment.test.mjs",
@@ -27,7 +28,7 @@
     "@lucid-evolution/lucid": "^0.6.2",
     "@lucid-evolution/tx-graph": "0.0.4",
     "effect": "3.22.2",
-    "next": "15.5.25",
+    "next": "15.5.29",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
@@ -38,11 +39,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.25",
+    "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
   "overrides": {
-    "postcss": "8.5.23"
+    "postcss": "8.5.23",
+    "source-map-js": "1.2.2"
   }
 }

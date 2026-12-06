@@ -75,4 +75,10 @@ npm run dex:preprod -- redeploy
 
 This repository is not audited production code. Complete transaction-level Preprod tests and an independent security review before any mainnet or real-value use.
 
+The dedicated `mainnet` Git branch is a preparation branch for a separate
+Amplify target. Its build is intentionally blocked until mainnet deployment
+manifests and network-aware signing paths are verified. Pushing that branch
+does **not** deploy mainnet contracts or make the current Preprod app safe for
+real assets; see the [Amplify mainnet checklist](docs/AMPLIFY_DEPLOYMENT.md#separate-mainnet-branch).
+
 Deploying contracts does not publish the website. The configured hosting branch must separately receive the verified manifests and pass the Amplify build. Real Eternl account switching during transaction approval still needs manual acceptance testing; mock-wallet tests do not establish extension interoperability.
