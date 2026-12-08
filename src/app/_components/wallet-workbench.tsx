@@ -53,7 +53,7 @@ export default function WalletWorkbench({ team = false }: { team?: boolean }) {
         <div>
           <span className="eyebrow">Connected wallet · Preprod</span>
           <h1>{team ? "Team wallet" : "My wallet"}</h1>
-          <p>Inspect the public payment key hash and ADA total exposed by the connected Eternl wallet. This page does not request a transaction signature.</p>
+          <p>Inspect the public payment key hash and ADA total exposed by the connected Cardano wallet. This page does not request a transaction signature.</p>
         </div>
       </section>
 
@@ -65,9 +65,9 @@ export default function WalletWorkbench({ team = false }: { team?: boolean }) {
 
         {!connected && <div className="my-wallet-empty">
           <span aria-hidden="true">⌁</span>
-          <h3>Connect Eternl to view this wallet</h3>
-          <p>CSWAP reads the public account address and wallet UTxOs supplied by Eternl. It does not request a transaction signature.</p>
-          <button type="button" className="primary-button" onClick={() => void connect()} disabled={status === "connecting"}>{status === "connecting" ? "Connecting…" : "Connect Eternl"}</button>
+          <h3>Connect wallet to view this wallet</h3>
+          <p>CSWAP reads the public account address and wallet UTxOs supplied by your wallet. It does not request a transaction signature.</p>
+          <button type="button" className="primary-button" onClick={() => void connect()} disabled={status === "connecting"}>{status === "connecting" ? "Connecting…" : "Connect wallet"}</button>
           {connectionError && <p role="alert">{connectionError}</p>}
         </div>}
 

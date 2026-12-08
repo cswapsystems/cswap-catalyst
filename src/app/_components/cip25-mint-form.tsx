@@ -82,12 +82,11 @@ export default function Cip25MintForm() {
     const validationErrors = validateRwaMetadata(form);
     if (validationErrors.length) return setError(validationErrors[0]);
     if (!image || !proof) return setError("An asset image and proof-of-authenticity PDF are required.");
-    if (!window.cardano?.eternl) return setError("Install Eternl, import the admin demo wallet, and switch it to Preprod.");
 
     setSubmitting(true);
     try {
       const lucid = await connect();
-      if (!lucid) throw new Error("Unable to connect Eternl. Check the wallet connection message.");
+      if (!lucid) throw new Error("Unable to connect a Cardano wallet. Check the wallet connection message.");
       const uploadedImage = await uploadAssetFile(image, "image");
       const uploadedProof = await uploadAssetFile(proof, "proof");
       const generatedAt = new Date().toISOString();
@@ -135,7 +134,7 @@ export default function Cip25MintForm() {
   const preview = buildRwaManifestPreview(form);
   return <section className="work-card form-card">
     <div className="section-heading"><div><span className="section-kicker">CIP-25 / RWA issuance</span><h2>Mint a documented RWA NFT</h2></div><span className="step-badge">Preprod</span></div>
-    <p className="mint-intro">Create a structured public record for a Real Estate or Collectible asset. The app generates the JSON manifest and pins it with the image and authenticity document before Eternl signs the one-shot mint.</p>
+    <p className="mint-intro">Create a structured public record for a Real Estate or Collectible asset. The app generates the JSON manifest and pins it with the image and authenticity document before your wallet signs the one-shot mint.</p>
     <form onSubmit={mint} className="mint-contract-form">
       <fieldset className="mint-form-section"><legend>1. Asset classification</legend><p>Choose the RWA category first. Fields marked * are required.</p><div className="field-grid">
         <SelectField label="Category" value={form.category} onChange={(value) => update("category", value)}><option value="real-estate">Real Estate</option><option value="collectible">Collectibles</option></SelectField>
@@ -178,7 +177,7 @@ export default function Cip25MintForm() {
       <details className="metadata-template"><summary>Preview generated JSON metadata template</summary><p>The final file replaces the placeholder IPFS URIs after both uploads complete.</p><pre>{JSON.stringify(preview, null, 2)}</pre></details>
       {error && <p className="form-message error-message" role="alert">{error}</p>}
       {status && <p className="form-message success-message" role="status">{status}</p>}
-      <div className="form-footer"><p><span className="status-dot" /> Structured manifest schema: cswap.rwa-manifest/v1</p><button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Uploading & awaiting Eternl…" : "Review and mint"} <span className="button-arrow">↗</span></button></div>
+      <div className="form-footer"><p><span className="status-dot" /> Structured manifest schema: cswap.rwa-manifest/v1</p><button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Uploading & awaiting wallet…" : "Review and mint"} <span className="button-arrow">↗</span></button></div>
     </form>
   </section>;
 }

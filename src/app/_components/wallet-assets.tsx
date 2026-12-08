@@ -289,9 +289,9 @@ export default function WalletAssets() {
     ]} />
     <section className="wallet-assets-board" aria-labelledby="wallet-assets-title">
       <div className="section-heading"><div><span className="section-kicker">Wallet holdings</span><h2 id="wallet-assets-title">Your ADA and tokens</h2></div>{connected && <button className="primary-button" type="button" disabled={loading} onClick={() => setRevision((value) => value + 1)}>{loading ? "Loading…" : "Refresh assets"}</button>}</div>
-      {!connected && <div className="wallet-assets-empty"><h3>{status === "connecting" ? "Connecting to Eternl…" : "Connect your wallet to see its assets"}</h3><p>This page reads your wallet holdings. No transaction signature is requested.</p><button className="primary-button" type="button" disabled={status === "connecting"} onClick={() => void connect()}>{status === "connecting" ? "Connecting…" : "Connect Eternl"}</button>{connectionError && <p role="alert" className="form-message error-message">{connectionError}</p>}</div>}
+      {!connected && <div className="wallet-assets-empty"><h3>{status === "connecting" ? "Connecting to wallet…" : "Connect your wallet to see its assets"}</h3><p>This page reads your wallet holdings. No transaction signature is requested.</p><button className="primary-button" type="button" disabled={status === "connecting"} onClick={() => void connect()}>{status === "connecting" ? "Connecting…" : "Connect wallet"}</button>{connectionError && <p role="alert" className="form-message error-message">{connectionError}</p>}</div>}
       {connected && <p className="wallet-assets-address"><strong>Connected address</strong><code>{address}</code></p>}
-      {loading && <p className="wallet-assets-empty" role="status">Reading assets from Eternl…</p>}
+      {loading && <p className="wallet-assets-empty" role="status">Reading assets from your wallet…</p>}
       {current?.error && <p className="form-message error-message" role="alert">{current.error}</p>}
       {holdings && <>
         <dl className="wallet-assets-summary">

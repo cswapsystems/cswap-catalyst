@@ -27,10 +27,10 @@ PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome npm run test:browser
 - Keyboard opening, Escape/focus restoration, outside dismissal and route-change closure.
 - Portfolio workflow links, active page/section state and skip-to-content focus.
 - Redirects away from obsolete screens and removal of dead footer actions.
-- Actionable provider-failure messages and an isolated mocked CIP-30 account menu, including explicit disconnect.
+- Actionable provider-failure messages and an isolated mocked CIP-30 wallet menu, including provider selection, restoration, switching, and explicit disconnect.
 - Locked direct operator routes for disconnected/ordinary wallets, public registry access, and revocation of operator access on mocked account changes or disconnection.
 
-Browser API requests are intercepted; mock responses and a fake wallet are used. No real wallet keys, live service credentials, or chain submissions are needed by the tests. Traces/screenshots for failures are written under ignored `test-results/`. This is navigation/interaction coverage, not proof of real Eternl signing, successful swaps, price-store availability, or validator safety. Production build environment requirements remain those of the application.
+Browser API requests are intercepted; mock responses and fake wallets are used. No real wallet keys, live service credentials, or chain submissions are needed by the tests. Traces/screenshots for failures are written under ignored `test-results/`. This is navigation/interaction coverage, not proof of real extension signing, successful swaps, price-store availability, or validator safety. Production build environment requirements remain those of the application.
 
 For real-browser Preprod acceptance with separate wallet roles, on-chain confirmation, and recovery checks, use the [manual browser test plan](MANUAL_BROWSER_TEST_PLAN.md). Its write cases spend test assets and are not part of the automated suite.
 

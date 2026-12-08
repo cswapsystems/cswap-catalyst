@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import EternlWalletButton from "./eternl-wallet";
+import CardanoWalletButton from "./cardano-wallet";
 import HeaderDisclosure from "./header-disclosure";
 import { navigationForPath, primaryNavigation } from "@/lib/navigation";
 import { useWallet } from "./wallet-context";
@@ -30,7 +30,7 @@ export default function PlatformHeader() {
         {canOperate ? <Link href="/team" aria-current={path === "/team" ? "page" : undefined}>Operator console<small>Approvals, pricing and pool controls</small></Link> : <div className="header-menu-disabled" aria-disabled="true">Operator console<small>{operatorAccess === "checking" ? "Checking wallet access…" : "Requires an operator or Team wallet"}</small></div>}
         <p className="header-network-note"><span />Preprod testnet · Test assets only</p>
       </HeaderDisclosure>
-      <EternlWalletButton />
+      <CardanoWalletButton />
     </div>
   </header><div className="app-context-bar">
     {section ? <nav className="app-section-nav" aria-label={`${section.label} navigation`}><span className="app-section-label">{section.label}</span>{section.items.map(({ href, label }) => <Link key={href} href={href} className={path === href ? "active" : ""} aria-current={path === href ? "page" : undefined}>{label}</Link>)}</nav> : <span className="app-context-label">{navigation.section?.label === "Operations" ? path === "/registry" ? "Asset approval requests" : "Operator access" : "Real-world asset marketplace"}</span>}

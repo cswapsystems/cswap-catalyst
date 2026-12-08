@@ -1,5 +1,5 @@
 Wallet Connection
-1. Add Eternl and Lace wallet support
-2. Store connected wallets in database
+1. Run real extension acceptance for each supported CIP-30 wallet, including account and network changes during signing
+2. Configure and deploy the separate wallet-memory table and app runtime IAM access; browser-scoped storage is implemented
 3. Adjust Mint action to store RWA record in database
 4. Adjust Fractionalize action to store FT record in database

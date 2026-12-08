@@ -11,7 +11,7 @@
     "lint": "eslint",
     "test:marketplace": "node --experimental-strip-types --test tests/marketplace.test.mjs tests/marketplace-deployment.test.mjs",
     "test:registry": "node --experimental-strip-types --test tests/asset-registry.test.mjs",
-    "test:wallet": "node --experimental-strip-types --test tests/wallet-session.test.mjs tests/browser-chain-provider.test.mjs tests/operator-access.test.mjs tests/blockfrost-proxy.test.mjs tests/wallet-guard.test.mjs",
+    "test:wallet": "node --experimental-strip-types --test tests/wallet-session.test.mjs tests/cardano-wallets.test.mjs tests/wallet-memory.test.mjs tests/browser-chain-provider.test.mjs tests/operator-access.test.mjs tests/blockfrost-proxy.test.mjs tests/wallet-guard.test.mjs",
     "test:wallet-assets": "node --experimental-strip-types --test tests/wallet-assets.test.mjs",
     "test:dex": "node --experimental-strip-types --test tests/dex.test.mjs tests/dex-bootstrap.test.mjs",
     "test:ui": "node --experimental-strip-types --test tests/ui-regressions.test.mjs tests/operator-controls.test.mjs",
@@ -25,6 +25,8 @@
     "e2e:dex:preprod": "node --experimental-strip-types scripts/dex-e2e-preprod.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@lucid-evolution/lucid": "^0.6.2",
     "@lucid-evolution/tx-graph": "0.0.4",
     "effect": "3.22.2",

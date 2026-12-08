@@ -18,6 +18,7 @@ function fixture(options = {}) {
   const dependencies = {
     storage: () => storage,
     extension: () => options.missing ? undefined : extension,
+    defaultWallet: () => "eternl",
     initialize: async () => { calls.initialize++; return { lucid, address: options.address ?? "current-wallet-address" }; },
     ...options.dependencies,
   };
@@ -108,4 +109,40 @@ test("failed reconnect cannot leave the previous account connected", async () =>
   assert.equal(f.session.getSnapshot().address, "");
   assert.equal(f.session.getSnapshot().lucid, null);
   assert.equal(f.values.size, 0);
+});
+
+test("selected wallet is remembered and restored without enabling another wallet", async () => {
+  const f = fixture({ dependencies: {
+    extension: (key) => key === "lace" ? {
+      name: "Lace",
+      isEnabled: async () => true,
+      enable: async () => ({ getNetworkId: async () => 0 }),
+    } : undefined,
+  } });
+  await f.session.connect("lace");
+  assert.equal(f.session.getSnapshot().walletKey, "lace");
+  assert.equal(f.session.getSnapshot().walletName, "Lace");
+  assert.equal(f.values.get(WALLET_STORAGE_KEY), "lace");
+  const restored = createWalletSession(f.dependencies);
+  await restored.restore();
+  assert.equal(restored.getSnapshot().walletKey, "lace");
+  assert.equal(restored.getSnapshot().status, "connected");
+});
+
+test("switching wallets clears the previous address while permission is pending", async () => {
+  let resolve;
+  const delayed = new Promise((done) => { resolve = done; });
+  const f = fixture({ dependencies: {
+    extension: (key) => ({ name: key, isEnabled: async () => true, enable: async () => ({ getNetworkId: async () => 0 }) }),
+    initialize: async () => ({ lucid: {}, address: await delayed }),
+  } });
+  const attempt = f.session.connect("lace");
+  assert.equal(f.session.getSnapshot().address, "");
+  resolve("lace-address");
+  await attempt;
+  assert.equal(f.session.getSnapshot().walletKey, "lace");
+  const second = f.session.connect("yoroi");
+  assert.equal(f.session.getSnapshot().address, "");
+  await second;
+  assert.equal(f.session.getSnapshot().walletKey, "yoroi");
 });

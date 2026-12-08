@@ -1,6 +1,6 @@
 # CSWAP Catalyst
 
-CSWAP Catalyst is a Cardano application for minting, fractionalizing, listing, and exchanging native assets. Wallets build and sign transactions locally through Eternl; browser code does not hold signing credentials.
+CSWAP Catalyst is a Cardano application for minting, fractionalizing, listing, and exchanging native assets. Users can choose an installed CIP-30 Cardano browser wallet; transactions are built and signed locally through that wallet, and browser code does not hold signing credentials.
 
 ## Product surfaces
 
@@ -28,6 +28,7 @@ Marketplace and DEX were freshly redeployed on Preprod with the security fixes o
 - [Preprod deployment record](docs/PREPROD_REDEPLOYMENT_2026-09-25.md) — confirmed transactions, verification results and remaining acceptance work.
 - [Preprod DEX test pools](docs/PREPROD_TEST_POOLS_2026-09-26.md) — live tADA/tUSDC and tADA/tBTC pool identities, reserves and swap checks.
 - [Remaining issues](docs/REMAINING_ISSUES.md) — maintained engineering backlog; the earlier [handoff review](docs/DEVELOPER_HANDOFF_REVIEW.md) is historical evidence.
+- [Recent wallet memory](docs/WALLET_MEMORY.md) — optional browser-scoped DynamoDB history, cookie and IAM setup, and trust boundary.
 - [Amplify deployment](docs/AMPLIFY_DEPLOYMENT.md) and [off-chain status](docs/OFFCHAIN_DEPLOYMENT.md) — frontend build requirements and deferred indexer work.
 
 The legacy RWA/USDM oracle-pool runbook remains at [contracts/marketplace/OPERATOR_RUNBOOK.md](contracts/marketplace/OPERATOR_RUNBOOK.md). It is not the operating guide for the registry-free shared quote pool used by `/marketplace` and `/team`.
@@ -44,6 +45,8 @@ npm run dev
 Open http://localhost:3000. Configure a supported Cardano network and Blockfrost access in `.env.local`; see the [environment-variable reference](docs/ENVIRONMENT_VARIABLES.md). Never put a wallet seed or batcher key in a `NEXT_PUBLIC_` variable.
 
 Portfolio (`/my-assets`) is the entry point for selling/listing wallet assets; `/portfolio/orders` manages owned listings and `/portfolio/asset-requests` manages asset support requests. Marketplace is for buying. `/protocol` exposes public statistics; `/team/inventory` manages on-chain Instant Sell prices and inventory. The Operator Console, `/registry`, and all `/team/...` routes require an eligible connected operator/Team wallet. See [UI modules](docs/UI_MODULES.md).
+
+The header discovers installed CIP-30 wallets and lets the user choose or switch providers. Local storage remembers only the selected provider key. An optional backend stores recently connected provider names and public addresses for this browser, but never treats them as proof of wallet ownership. The app checks the live selected wallet's network ID before connecting; Preprod requires testnet ID `0`. A real-wallet signing and account-switch test is still required for each wallet you intend to support operationally.
 
 The batcher posts executable buy/sell ratios on-chain at `/team/inventory`. Removing an entry stops new acquisitions for that exact asset. Sellers and the Team queue read the authenticated pool directly; no separate price-book service or S3 operator-limit storage is required. The on-chain reserve floor still applies, but there is no per-request or inventory quantity cap. Pending requests do not reserve capacity.
 
@@ -81,4 +84,4 @@ manifests and network-aware signing paths are verified. Pushing that branch
 does **not** deploy mainnet contracts or make the current Preprod app safe for
 real assets; see the [Amplify mainnet checklist](docs/AMPLIFY_DEPLOYMENT.md#separate-mainnet-branch).
 
-Deploying contracts does not publish the website. The configured hosting branch must separately receive the verified manifests and pass the Amplify build. Real Eternl account switching during transaction approval still needs manual acceptance testing; mock-wallet tests do not establish extension interoperability.
+Deploying contracts does not publish the website. The configured hosting branch must separately receive the verified manifests and pass the Amplify build. Real wallet account switching during transaction approval still needs manual acceptance testing; mock-wallet tests do not establish extension interoperability.

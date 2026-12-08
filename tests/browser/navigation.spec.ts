@@ -102,12 +102,11 @@ test("Portfolio uses the metadata name and retains it when the provider is unava
     ? route.fulfill({ json: { onchain_metadata: { name: "Preprod Demo Spiral Canvas" } } })
     : route.fulfill({ status: 503, json: { error: "Offline" } }));
   await page.goto("/my-assets");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "Preprod Demo Spiral Canvas" })).toBeVisible();
   providerAvailable = false;
   await page.reload();
-  const connectButton = page.locator("header").getByRole("button", { name: "Connect Eternl" });
-  if (await connectButton.isVisible()) await connectButton.click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "Preprod Demo Spiral Canvas" })).toBeVisible();
 });
 
@@ -153,10 +152,10 @@ test("legacy screens redirect and placeholder footer actions are gone", async ({
 
 test("provider failures remain actionable in the header", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(window, "cardano", { value: { eternl: { isEnabled: async () => false, enable: async () => ({ getNetworkId: async () => 0 }) } } });
+    Object.defineProperty(window, "cardano", { value: { eternl: { name: "Eternl", isEnabled: async () => false, enable: async () => ({ getNetworkId: async () => 0 }) } } });
   });
   await page.goto("/my-assets");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.locator("header").getByRole("alert")).toContainText("HTTP 503");
   await expect(page.locator("header").getByRole("alert")).not.toContainText("BigInt");
 });
@@ -173,12 +172,21 @@ async function mockWallet(page: Page, key = "ab".repeat(28), utxos: string[] = [
     const state = window as typeof window & { testWalletHex: string; testWalletUtxos: string[] };
     state.testWalletHex = hex;
     state.testWalletUtxos = utxos;
-    Object.defineProperty(window, "cardano", { value: { eternl: {
-      isEnabled: async () => false,
-      enable: async () => ({ getNetworkId: async () => 0, getUsedAddresses: async () => [state.testWalletHex], getUnusedAddresses: async () => [], getChangeAddress: async () => state.testWalletHex, getUtxos: async () => state.testWalletUtxos, getCollateral: async () => [], getBalance: async () => "00", signTx: async () => { throw new Error("Signing is forbidden in this test"); } }),
-    } } });
+    const enable = async () => ({ getNetworkId: async () => 0, getUsedAddresses: async () => [state.testWalletHex], getUnusedAddresses: async () => [], getChangeAddress: async () => state.testWalletHex, getUtxos: async () => state.testWalletUtxos, getCollateral: async () => [], getBalance: async () => "00", signTx: async () => { throw new Error("Signing is forbidden in this test"); } });
+    Object.defineProperty(window, "cardano", { value: {
+      eternl: { name: "Eternl", isEnabled: async () => false, enable },
+      lace: { name: "Lace", isEnabled: async () => true, enable },
+    } });
   }, { hex: addressHex, utxos });
   return CML.Address.from_hex(addressHex).to_bech32();
+}
+
+async function connectHeaderWallet(page: Page, name = "Eternl") {
+  const picker = page.locator("header .wallet-connect-wrap summary");
+  if (await picker.isVisible()) {
+    await picker.click();
+    await page.locator("header").getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  }
 }
 
 test("Instant Sell dialog keeps long asset IDs and pool references inside its scroll area", async ({ page }) => {
@@ -193,7 +201,7 @@ test("Instant Sell dialog keeps long asset IDs and pool references inside its sc
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 680 });
     await page.goto("/my-assets");
-    await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+    await connectHeaderWallet(page);
     await page.getByRole("button", { name: "Sell / List" }).first().click();
     const dialog = page.getByRole("dialog", { name: /Sell RWA-DEMO-VERY-LONG-NAME/ });
     await dialog.getByRole("button", { name: "Request Instant Sell" }).click();
@@ -224,7 +232,7 @@ test("connected wallet menu does not disconnect on open and fits mobile", async 
   const address = await mockWallet(page);
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/my-assets");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   const wallet = page.locator("summary").filter({ hasText: "Wallet" });
   await expect(wallet).toBeVisible();
   await wallet.click();
@@ -232,7 +240,21 @@ test("connected wallet menu does not disconnect on open and fits mobile", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   await expect(page.getByRole("link", { name: "Wallet details Address and connection information" })).toBeVisible();
   await page.getByRole("button", { name: "Disconnect wallet", exact: true }).click();
-  await expect(page.locator("header").getByRole("button", { name: "Connect Eternl" })).toBeVisible();
+  await expect(page.locator("header .wallet-connect-wrap summary")).toBeVisible();
+});
+
+test("Lace can be selected, restored, and switched to Eternl", async ({ page }) => {
+  await mockWallet(page);
+  await page.goto("/my-assets");
+  await connectHeaderWallet(page, "Lace");
+  await page.locator("header summary").filter({ hasText: "Wallet" }).click();
+  await expect(page.locator("header").getByText("Connected with Lace")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cswap.wallet.preprod"))).toBe("lace");
+  await page.reload();
+  await page.locator("header summary").filter({ hasText: "Wallet" }).click();
+  await expect(page.locator("header").getByText("Connected with Lace")).toBeVisible();
+  await page.locator("header").getByRole("button", { name: /Eternl Use this installed wallet/ }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("cswap.wallet.preprod"))).toBe("eternl");
 });
 
 test("disconnected direct operator URLs stay locked, while owner requests remain available", async ({ page }) => {
@@ -251,23 +273,23 @@ test("disconnected direct operator URLs stay locked, while owner requests remain
 test("ordinary wallet cannot enter the operator console", async ({ page }) => {
   await mockWallet(page);
   await page.goto("/team");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "This wallet does not have operator access" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Operations navigation", exact: true })).toHaveCount(0);
   await page.goto("/portfolio/asset-requests");
   await expect(page.getByRole("heading", { name: "Asset support requests" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Manage approved assets" })).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "Asset support requests" })).toBeVisible();
   await page.goto("/registry");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "This wallet does not have operator access" })).toBeVisible();
 });
 
 test("operator access is enabled only while the authorized wallet remains connected", async ({ page }) => {
   await mockWallet(page, deployment.batcher);
   await page.goto("/team");
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByRole("heading", { name: "Shared pool capacity" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Operations navigation", exact: true })).toBeVisible();
   await page.getByRole("navigation", { name: "Operations navigation", exact: true }).getByRole("link", { name: "Team wallet" }).click();
@@ -296,7 +318,7 @@ test("a submitted Marketplace transaction is restored after reload", async ({ pa
     localStorage.setItem("cswap.pending-market.preprod.v1." + address, JSON.stringify({ version: 1, network: "preprod", wallet: address, operation: "instant sell acquisition", hash, submittedAt: Date.now() }));
   }, { address, hash });
   await page.reload();
-  await page.locator("header").getByRole("button", { name: "Connect Eternl" }).click();
+  await connectHeaderWallet(page);
   await expect(page.getByText("instant sell acquisition awaiting confirmation.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Inspect submitted transaction" })).toHaveAttribute("href", "https://preprod.cardanoscan.io/transaction/" + hash);
   await page.getByRole("button", { name: "Check confirmation" }).click();

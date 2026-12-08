@@ -7,12 +7,13 @@ import PlatformHeader from "./platform-header";
 import RegistryGuide from "./registry-guide";
 import { useWallet } from "./wallet-context";
 import { assertWalletSession } from "@/lib/wallet-guard";
+import { getCardanoWallet } from "@/lib/cardano-wallets";
 import { summarizeWalletAssets, type WalletAsset } from "@/lib/wallet-assets";
 import { formatAda } from "@/lib/ada";
 import { assetData, checkRegistryNetwork, MAX_REGISTRY_ENTRIES, normalizeUnit, readRegistry, readRegistryRequests, registryBlueprint, registryConfigured, registryDatum, registryIssuer, registryReader, registryRequestDatum, REGISTRY_REQUEST_DEPOSIT, registryRequestScript, registryScript, verifyOriginalMint, type RegistryRequest, type RegistryRequestState, type RegistryState } from "@/lib/asset-registry";
 
 export default function RegistryWorkbench({ audience = "operator" }: { audience?: "owner" | "operator" }) {
-  const { lucid, address, status: walletStatus, connect } = useWallet();
+  const { lucid, address, walletKey: selectedWalletKey, walletName, status: walletStatus, connect } = useWallet();
   const [state, setState] = useState<RegistryState | null>(null);
   const [asset, setAsset] = useState("");
   const [busy, setBusy] = useState(false);
@@ -97,9 +98,10 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
 
   async function signingWallet(): Promise<LucidEvolution> {
     checkRegistryNetwork();
-    if (!lucid || !address || walletStatus !== "connected" || !window.cardano?.eternl) throw new Error("Connect Eternl on Preprod first.");
-    const api = await window.cardano.eternl.enable();
-    if (await api.getNetworkId() !== 0) throw new Error("Switch Eternl to Preprod.");
+    const extension = getCardanoWallet(selectedWalletKey);
+    if (!lucid || !address || walletStatus !== "connected" || !extension) throw new Error("Connect a Cardano wallet on Preprod first.");
+    const api = await extension.enable();
+    if (await api.getNetworkId() !== 0) throw new Error(`Switch ${walletName} to Preprod.`);
     lucid.selectWallet.fromAPI(api);
     await assertWalletSession(lucid, address);
     return lucid;
@@ -316,7 +318,7 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
           <div className="registry-control-card-head"><span>1</span><div><span className="section-kicker">For asset owners</span><h2>Request support</h2></div></div>
           <p>Select original RWA assets in this wallet for Team review. The 3 tADA deposit returns when you cancel or the Team decides; transaction fees still apply. Approval alone does not enable Instant Sell: the Team must also post an on-chain price and the pool needs available reserves.</p>
           {!state && <p className="registry-action-blocked">Requests unlock once the registry status above is active.</p>}
-          {state && walletStatus !== "connected" && <div className="registry-request-connect"><p>Connect an Eternl wallet to create a request. No issuer access is required.</p><button className="primary-button" type="button" onClick={() => void connect()} disabled={walletStatus === "connecting"}>{walletStatus === "connecting" ? "Connecting…" : "Connect Eternl"}</button></div>}
+          {state && walletStatus !== "connected" && <div className="registry-request-connect"><p>Connect a Cardano wallet to create a request. No issuer access is required.</p><button className="primary-button" type="button" onClick={() => void connect()} disabled={walletStatus === "connecting"}>{walletStatus === "connecting" ? "Connecting…" : "Connect wallet"}</button></div>}
           {state && walletStatus === "connected" && <form onSubmit={(event) => { event.preventDefault(); void submitRequest(); }}>
             <fieldset className="registry-asset-picker" disabled={busy || pending || walletRwaStatus === "loading"}>
               <legend><span className="field-label">Choose RWA assets from your wallet</span><small>Only quantity-one tokens minted through the supported CSWAP original-asset policy are shown.</small></legend>

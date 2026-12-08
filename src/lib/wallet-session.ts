@@ -4,14 +4,17 @@ export const WALLET_STORAGE_KEY = "cswap.wallet.preprod";
 export type WalletSnapshot = {
   address: string;
   lucid: LucidEvolution | null;
+  walletKey: string;
+  walletName: string;
   status: "idle" | "connecting" | "connected" | "error";
   error: string;
 };
-const initialSnapshot: WalletSnapshot = { address: "", lucid: null, status: "idle", error: "" };
+const initialSnapshot: WalletSnapshot = { address: "", lucid: null, walletKey: "", walletName: "", status: "idle", error: "" };
 
 type Dependencies = {
   storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
-  extension: () => { isEnabled: () => Promise<boolean>; enable: () => Promise<WalletApi> } | undefined;
+  extension: (key: string) => { name?: string; isEnabled: () => Promise<boolean>; enable: () => Promise<WalletApi> } | undefined;
+  defaultWallet: () => string | undefined;
   initialize: (api: WalletApi) => Promise<{ address: string; lucid: LucidEvolution }>;
 };
 
@@ -25,49 +28,50 @@ export function createWalletSession(dependencies: Dependencies) {
     snapshot = next;
     listeners.forEach((listener) => listener());
   }
-  function remember(connected: boolean) {
+  function remember(key: string | null) {
     try {
       const storage = dependencies.storage();
-      if (connected) storage.setItem(WALLET_STORAGE_KEY, "eternl");
+      if (key) storage.setItem(WALLET_STORAGE_KEY, key);
       else storage.removeItem(WALLET_STORAGE_KEY);
     } catch { /* Storage restrictions must not prevent a wallet connection. */ }
   }
   function remembered() {
-    try { return dependencies.storage().getItem(WALLET_STORAGE_KEY) === "eternl"; }
-    catch { return false; }
+    try { return dependencies.storage().getItem(WALLET_STORAGE_KEY) || null; }
+    catch { return null; }
   }
-  function connect(automatic = false): Promise<LucidEvolution | null> {
+  function connect(key?: string, automatic = false): Promise<LucidEvolution | null> {
     if (pending) return pending;
+    const selectedKey = key ?? remembered() ?? dependencies.defaultWallet();
     const attempt = ++generation;
-    publish({ ...initialSnapshot, status: "connecting" });
+    publish({ ...initialSnapshot, walletKey: selectedKey ?? "", status: "connecting" });
     pending = Promise.resolve().then(async () => {
       try {
         if (attempt !== generation) return null;
-        const extension = dependencies.extension();
+        const extension = selectedKey ? dependencies.extension(selectedKey) : undefined;
         if (!extension) {
           if (automatic) { publish(initialSnapshot); return null; }
-          throw new Error("Install Eternl and switch it to Preprod.");
+          throw new Error(selectedKey ? `${selectedKey} is not available. Choose an installed Cardano wallet.` : "Install a CIP-30 Cardano wallet and switch it to Preprod.");
         }
         if (automatic && !await extension.isEnabled()) {
           if (attempt !== generation) return null;
-          remember(false);
+          remember(null);
           publish(initialSnapshot);
           return null;
         }
         if (attempt !== generation) return null;
         const api = await extension.enable();
         if (attempt !== generation) return null;
-        if (await api.getNetworkId() !== 0) throw new Error("Eternl must be set to Cardano Preprod.");
+        if (await api.getNetworkId() !== 0) throw new Error(`${extension.name || selectedKey} must be set to Cardano Preprod.`);
         if (attempt !== generation) return null;
         const connection = await dependencies.initialize(api);
         if (attempt !== generation) return null;
-        remember(true);
-        publish({ ...connection, status: "connected", error: "" });
+        remember(selectedKey!);
+        publish({ ...connection, walletKey: selectedKey!, walletName: extension.name || selectedKey!, status: "connected", error: "" });
         return connection.lucid;
       } catch (cause) {
         if (attempt !== generation) return null;
-        remember(false);
-        publish({ ...initialSnapshot, status: "error", error: cause instanceof Error ? cause.message : "Eternl connection was declined." });
+        remember(null);
+        publish({ ...initialSnapshot, status: "error", error: cause instanceof Error ? cause.message : "Wallet connection was declined." });
         return null;
       } finally {
         if (attempt === generation) pending = null;
@@ -84,9 +88,9 @@ export function createWalletSession(dependencies: Dependencies) {
     getSnapshot: () => snapshot,
     getServerSnapshot: () => initialSnapshot,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
-    connect: () => connect(),
-    restore: () => remembered() ? connect(true) : Promise.resolve(null),
-    disconnect() { reset(); remember(false); },
+    connect: (key?: string) => connect(key),
+    restore: () => { const key = remembered(); return key ? connect(key, true) : Promise.resolve(null); },
+    disconnect() { reset(); remember(null); },
     cancel: reset,
   };
 }

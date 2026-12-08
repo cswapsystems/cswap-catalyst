@@ -69,7 +69,7 @@ function WalletDirectory() {
 }
 
 function SidePanel({ page }: { page: Page }) {
-  const content = page === "mint" ? ["Add the asset details", "Attach supporting documents", "Review and sign in Eternl"] : ["Review the asset and price", "Connect your wallet", "Review and sign the purchase"];
+  const content = page === "mint" ? ["Add the asset details", "Attach supporting documents", "Review and sign in your wallet"] : ["Review the asset and price", "Connect your wallet", "Review and sign the purchase"];
   const title = page === "mint" ? "From asset to token." : "Know what you are buying.";
   const icon = page === "mint" ? "RWA" : "↗";
   return <aside className="side-panel"><span className="panel-eyebrow">How it works</span><div className="panel-orbit"><i /><i /><b>{icon}</b></div><h3>{title}</h3><p className="panel-copy">Review the asset documentation and exact token identity. An on-chain token does not independently verify the underlying asset.</p><div className="benefit-list">{content.map((item, index) => <div key={item}><span>0{index + 1}</span>{item}</div>)}</div></aside>;

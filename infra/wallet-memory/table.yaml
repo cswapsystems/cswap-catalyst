@@ -1,0 +1,38 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CSWAP browser-scoped recent wallet memory, independent of the chain indexer
+
+Parameters:
+  EnvironmentName:
+    Type: String
+    AllowedValues: [preprod, mainnet]
+
+Conditions:
+  IsMainnet: !Equals [!Ref EnvironmentName, mainnet]
+
+Resources:
+  WalletMemoryTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub cswap-${EnvironmentName}-wallet-memory
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: PK, AttributeType: S }
+        - { AttributeName: SK, AttributeType: S }
+      KeySchema:
+        - { AttributeName: PK, KeyType: HASH }
+        - { AttributeName: SK, KeyType: RANGE }
+      TimeToLiveSpecification: { AttributeName: expiresAt, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+      SSESpecification: { SSEEnabled: true }
+      DeletionProtectionEnabled: !If [IsMainnet, true, false]
+      Tags:
+        - { Key: Project, Value: cswap-catalyst }
+        - { Key: Environment, Value: !Ref EnvironmentName }
+
+Outputs:
+  TableName:
+    Value: !Ref WalletMemoryTable
+  TableArn:
+    Value: !GetAtt WalletMemoryTable.Arn
