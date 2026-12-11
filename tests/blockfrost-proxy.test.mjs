@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Blockfrost } from "@lucid-evolution/provider";
 import { blockfrostPostLimit, blockfrostQuery, isAllowedBlockfrostRequest } from "../src/lib/blockfrost-allowlist.ts";
+import { DEFAULT_DOLOS_MINIBF_URL, requiresBlockfrost } from "../src/lib/chain-upstream.ts";
 
 const hash = "ab".repeat(32), unit = "cd".repeat(28) + "4e4654", address = "addr_test1qz" + "x".repeat(50);
 const allowed = (method, path) => isAllowedBlockfrostRequest(method, path.split("/"));
@@ -31,6 +32,16 @@ test("POST limits and query filtering", () => {
   assert.equal(blockfrostQuery(new URLSearchParams("order=desc&count=50&page=2")), "?order=desc&count=50&page=2");
   assert.equal(blockfrostQuery(new URLSearchParams("count=1&project_id=x&from=a/b")), "?count=1");
   assert.equal(blockfrostQuery(new URLSearchParams()), "");
+});
+
+test("supported chain calls use Dolos and only missing MiniBF routes use Blockfrost", () => {
+  assert.equal(DEFAULT_DOLOS_MINIBF_URL, "https://preprod.cardano.cswap.fi");
+  for (const path of ["network", "epochs/latest/parameters", `addresses/${address}/utxos`, `assets/${unit}`, `txs/${hash}/utxos`, `txs/${hash}/redeemers`]) {
+    assert.equal(requiresBlockfrost(path.split("/"), "GET"), false, path);
+  }
+  assert.equal(requiresBlockfrost("tx/submit".split("/"), "POST"), false);
+  for (const path of [`assets/${unit}/metadata`, `txs/${hash}/mints`]) assert.equal(requiresBlockfrost(path.split("/"), "GET"), true, path);
+  for (const path of ["utils/txs/evaluate", "utils/txs/evaluate/utxos"]) assert.equal(requiresBlockfrost(path.split("/"), "POST"), true, path);
 });
 
 test("every URL the Lucid Blockfrost provider requests passes the allowlist", async () => {

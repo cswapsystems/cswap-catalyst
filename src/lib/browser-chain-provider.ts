@@ -12,12 +12,12 @@ export async function readProtocolParameters(url: string, request: typeof fetch 
   // Never feed an error document into Lucid's unchecked BigInt conversions.
   if (!response.ok) {
     const reason = response.status === 401 || response.status === 403
-      ? "The site's Blockfrost credentials were rejected. The operator must check the Preprod BLOCKFROST_PROJECT_ID and redeploy."
+      ? "The site's chain provider rejected the request. The operator must check the Preprod provider configuration."
       : response.status === 429 || response.status === 402
         ? "The chain provider's request limit has been reached. Retry later or ask the operator to check its quota."
         : response.status === 404
           ? "The site's chain API endpoint is unavailable. The operator must check the Preprod deployment."
-          : "The site's chain service is unavailable or not configured. Retry shortly; if it persists, the operator must check BLOCKFROST_PROJECT_ID and the server logs.";
+          : "The site's chain service is unavailable or not configured. Retry shortly; if it persists, the operator must check the provider configuration and server logs.";
     throw new Error(`Wallet connection could not load Preprod protocol parameters (HTTP ${response.status}). ${reason}`);
   }
   let raw: unknown;

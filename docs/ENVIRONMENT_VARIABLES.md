@@ -13,7 +13,8 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | Variable | Required | Visibility | Purpose |
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
-| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Blockfrost Cardano project ID used by the proxy routes and Preprod deployment/acceptance scripts. Use a project for the configured Cardano network. |
+| `DOLOS_MINIBF_URL` | No | Server only | Preprod Dolos Mini Blockfrost base URL. Defaults to `https://preprod.cardano.cswap.fi`. Do not add `/api/v0`. |
+| `BLOCKFROST_PROJECT_ID` | For transaction evaluation and two read routes | Server only | Preprod Blockfrost project ID used for transaction evaluation, asset metadata, transaction mints, and the deployment/acceptance scripts. The other application chain calls use Dolos. |
 | `BLOCKFROST_IPFS_PROJECT_ID` | For mint uploads | Server only | Separate Blockfrost IPFS credential used by the IPFS upload route. It is not interchangeable with `BLOCKFROST_PROJECT_ID`. |
 | `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Team payment-key hash used by recovery and shared-pool controls. The committed Preprod marketplace manifest supplies the default. |
 | `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
@@ -26,6 +27,7 @@ For ordinary local development, a minimal `.env.local` is:
 
 ```dotenv
 NEXT_PUBLIC_CARDANO_NETWORK=preprod
+DOLOS_MINIBF_URL=
 BLOCKFROST_PROJECT_ID=
 BLOCKFROST_IPFS_PROJECT_ID=
 ```
@@ -68,6 +70,7 @@ Configure these values in the confirmed Amplify application for the hosted
 Preprod build:
 
 - `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
+- `DOLOS_MINIBF_URL` only to override the default Preprod Dolos endpoint
 - `BLOCKFROST_PROJECT_ID`
 - `BLOCKFROST_IPFS_PROJECT_ID` when hosted mint uploads are enabled
 - `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
