@@ -5,13 +5,15 @@ Mini Blockfrost upstream. The browser still calls `/api/blockfrost`; the server
 proxy selects the upstream and does not send a Blockfrost project ID to Dolos.
 Set server-only `DOLOS_MINIBF_URL` to override the default endpoint.
 
-The current instance returns HTTP 404 for the following MiniBF routes, so the
-proxy keeps them on hosted Preprod Blockfrost:
+The current instance returns HTTP 404 for transaction evaluation, so the proxy
+keeps these calls on hosted Preprod Blockfrost:
 
 - `POST /utils/txs/evaluate` and `/utils/txs/evaluate/utxos`, used by Lucid to
   evaluate Plutus transactions before signing.
-- `GET /assets/{asset}/metadata`, used by the asset browser.
-- `GET /txs/{hash}/mints`, used by wallet history.
+
+The asset browser now reads transaction and asset metadata from Dolos without
+calling `/assets/{asset}/metadata`. The proxy serves `/txs/{hash}/mints` from
+Dolos transaction CBOR, preserving the response shape used by wallet History.
 
 Keep `BLOCKFROST_PROJECT_ID` configured in Amplify until these routes are
 replaced. `BLOCKFROST_IPFS_PROJECT_ID` continues to handle mint uploads; Dolos

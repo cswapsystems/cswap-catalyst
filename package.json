@@ -24,6 +24,7 @@
     "e2e:dex:preprod": "node --experimental-strip-types scripts/dex-e2e-preprod.mjs"
   },
   "dependencies": {
+    "@anastasia-labs/cardano-multiplatform-lib-nodejs": "6.2.0-1",
     "@lucid-evolution/lucid": "^0.6.2",
     "@lucid-evolution/tx-graph": "0.0.4",
     "effect": "3.22.2",

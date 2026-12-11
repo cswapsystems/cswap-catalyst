@@ -14,7 +14,7 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
 | `DOLOS_MINIBF_URL` | No | Server only | Preprod Dolos Mini Blockfrost base URL. Defaults to `https://preprod.cardano.cswap.fi`. Do not add `/api/v0`. |
-| `BLOCKFROST_PROJECT_ID` | For transaction evaluation and two read routes | Server only | Preprod Blockfrost project ID used for transaction evaluation, asset metadata, transaction mints, and the deployment/acceptance scripts. The other application chain calls use Dolos. |
+| `BLOCKFROST_PROJECT_ID` | For transaction evaluation | Server only | Preprod Blockfrost project ID used for transaction evaluation and the deployment/acceptance scripts. The other application chain calls use Dolos. |
 | `BLOCKFROST_IPFS_PROJECT_ID` | For mint uploads | Server only | Separate Blockfrost IPFS credential used by the IPFS upload route. It is not interchangeable with `BLOCKFROST_PROJECT_ID`. |
 | `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Team payment-key hash used by recovery and shared-pool controls. The committed Preprod marketplace manifest supplies the default. |
 | `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |

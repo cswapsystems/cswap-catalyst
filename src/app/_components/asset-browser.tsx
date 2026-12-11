@@ -7,7 +7,7 @@ import { readRegistry, registryConfigured } from "@/lib/asset-registry";
 import { rememberAssetName } from "@/lib/asset-display-name";
 
 type JsonRecord = Record<string, unknown>;
-type AssetDetails = { asset: string; policy_id: string; asset_name: string; fingerprint?: string; quantity?: string; initial_mint_tx_hash?: string; mint_or_burn_count?: number; onchain_metadata?: unknown; onchain_metadata_standard?: string };
+type AssetDetails = { asset: string; policy_id: string; asset_name: string; fingerprint?: string; quantity?: string; initial_mint_tx_hash?: string; mint_or_burn_count?: number; metadata?: unknown; onchain_metadata?: unknown; onchain_metadata_standard?: string };
 type TransactionDetails = { block_time?: number; block?: string; fees?: string };
 type AssociatedFile = { name: string; mediaType?: string; src: string };
 type AssetMetadata = JsonRecord & { name?: unknown; image?: unknown; mediaType?: unknown; description?: unknown; files?: unknown };
@@ -70,8 +70,6 @@ async function loadAsset(assetId: string): Promise<BrowserState> {
     throw new Error(message);
   }
   const details = assetPayload as unknown as AssetDetails;
-  const metadataResponse = await fetch(`/api/blockfrost/assets/${assetId}/metadata`, { cache: "no-store" });
-  const metadataPayload = metadataResponse.ok ? await readJson(metadataResponse) : null;
   let transaction: TransactionDetails | null = null;
   let transactionMetadata: unknown = null;
   if (details.initial_mint_tx_hash) {
@@ -87,7 +85,7 @@ async function loadAsset(assetId: string): Promise<BrowserState> {
     try { registration = (await readRegistry()).entries.includes(assetId) ? "CSWAP registered" : "Not registered with CSWAP"; }
     catch { registration = "Registry verification unavailable"; }
   }
-  const metadata = findMetadata([transactionMetadata, metadataPayload, details.onchain_metadata], details.policy_id, details.asset_name);
+  const metadata = findMetadata([transactionMetadata, details.metadata, details.onchain_metadata], details.policy_id, details.asset_name);
   rememberAssetName(assetId, metadata);
   return { registration, details, metadata, transaction };
 }
