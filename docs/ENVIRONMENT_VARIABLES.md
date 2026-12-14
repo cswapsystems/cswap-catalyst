@@ -13,9 +13,8 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | Variable | Required | Visibility | Purpose |
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
-| `DOLOS_MINIBF_URL` | No | Server only | Preprod Dolos Mini Blockfrost base URL. Defaults to `https://preprod.cardano.cswap.fi`. Do not add `/api/v0`. |
 | `BLOCKFROST_API_URL` | For Demeter | Server only | Blockfrost-compatible Cardano API base URL, including `/api/v0`. Use the unauthenticated Preprod Demeter port URL. When unset, the old blockfrost.io URL remains the fallback. |
-| `BLOCKFROST_PROJECT_ID` | For transaction evaluation | Server only | Demeter port key sent in the `project_id` header for evaluation and Preprod deployment/acceptance scripts. Other application chain calls use Dolos. |
+| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Demeter port key sent in the `project_id` header for reads, submission, evaluation, and Preprod deployment/acceptance scripts. |
 | `BLOCKFROST_IPFS_PROJECT_ID` | For mint uploads | Server only | Separate Blockfrost IPFS credential used by the IPFS upload route. It is not interchangeable with `BLOCKFROST_PROJECT_ID`. |
 | `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Team payment-key hash used by recovery and shared-pool controls. The committed Preprod marketplace manifest supplies the default. |
 | `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
@@ -28,7 +27,6 @@ For ordinary local development, a minimal `.env.local` is:
 
 ```dotenv
 NEXT_PUBLIC_CARDANO_NETWORK=preprod
-DOLOS_MINIBF_URL=
 BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0
 BLOCKFROST_PROJECT_ID=
 BLOCKFROST_IPFS_PROJECT_ID=
@@ -43,8 +41,11 @@ The Preprod Demeter port base is
 port base is `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0`, but the
 application's Mainnet build and signing remain gated. Keep their keys separate
 and server-only; never embed a key in the URL or a `NEXT_PUBLIC_` variable.
-Demeter accepts `project_id` headers, but its Blockfrost port has no IPFS
-routes. The mint upload service remains separate. Demeter may lag between a
+Demeter accepts `project_id` headers. Its port supplies the application's chain
+reads, submission and evaluation; the self-hosted Dolos endpoint is no longer
+used. Demeter does not serve `/txs/{hash}/mints` directly, so the app derives
+mint history from transaction CBOR returned by the same port. Its Blockfrost
+port has no IPFS routes. The mint upload service remains separate. Demeter may lag between a
 submitted transaction and its confirmed-transaction lookup, so retain hashes
 and reconcile on chain before retrying. See the
 [Demeter Blockfrost documentation](https://demeter.run/docs/blockfrost).
@@ -84,8 +85,7 @@ Configure these values in the confirmed Amplify application for the hosted
 Preprod build:
 
 - `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
-- `DOLOS_MINIBF_URL` only to override the default Preprod Dolos endpoint
-- `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter evaluation
+- `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter chain access
 - `BLOCKFROST_IPFS_PROJECT_ID` when hosted mint uploads are enabled
 - `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
 

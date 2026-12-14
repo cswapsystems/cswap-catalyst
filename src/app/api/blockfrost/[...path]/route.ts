@@ -1,6 +1,6 @@
 import { blockfrostPostLimit, blockfrostQuery, isAllowedBlockfrostRequest } from "@/lib/blockfrost-allowlist";
 import { blockfrostBaseUrl } from "@/lib/blockfrost-endpoint.mjs";
-import { DEFAULT_DOLOS_MINIBF_URL, isTransactionMintsRequest, requiresBlockfrost } from "@/lib/chain-upstream";
+import { isTransactionMintsRequest } from "@/lib/chain-upstream";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -8,9 +8,8 @@ export const runtime = "nodejs";
 async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[...path]">) {
   const { path } = await context.params;
   if (!isAllowedBlockfrostRequest(request.method, path)) return Response.json({ error: "Not found." }, { status: 404 });
-  const useBlockfrost = requiresBlockfrost(path, request.method);
   const projectId = process.env.BLOCKFROST_PROJECT_ID;
-  if (useBlockfrost && !projectId) return Response.json({ error: "Transaction evaluation is not configured." }, { status: 503 });
+  if (!projectId) return Response.json({ error: "Cardano chain provider is not configured." }, { status: 503 });
   let body: ArrayBuffer | undefined;
   if (request.method === "POST") {
     const limit = blockfrostPostLimit(path);
@@ -21,7 +20,7 @@ async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[.
     if (body.byteLength > limit) return Response.json({ error: "Request body is too large." }, { status: 413 });
   }
   let baseUrl: string;
-  try { baseUrl = useBlockfrost ? blockfrostBaseUrl(process.env.BLOCKFROST_API_URL) : (process.env.DOLOS_MINIBF_URL || DEFAULT_DOLOS_MINIBF_URL).replace(/\/+$/, ""); }
+  try { baseUrl = blockfrostBaseUrl(process.env.BLOCKFROST_API_URL); }
   catch { return Response.json({ error: "Chain provider URL is invalid." }, { status: 503 }); }
   const mintsRequest = isTransactionMintsRequest(path, request.method);
   const upstreamPath = mintsRequest ? ["txs", path[1], "cbor"] : path;
@@ -30,7 +29,7 @@ async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[.
   const response = await fetch(endpoint, {
     method: request.method,
     headers: {
-      ...(useBlockfrost ? { project_id: projectId! } : {}),
+      project_id: projectId,
       "content-type": request.headers.get("content-type") ?? "application/json",
     },
     body,
@@ -44,7 +43,7 @@ async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[.
       const cbor = payload && typeof payload === "object" && "cbor" in payload ? payload.cbor : undefined;
       return Response.json(transactionMintsFromCbor(cbor));
     } catch (error) {
-      console.error("Unable to decode Dolos transaction mints:", error instanceof Error ? error.message : String(error));
+      console.error("Unable to decode transaction mints:", error instanceof Error ? error.message : String(error));
       return Response.json({ error: "Unable to decode transaction mints." }, { status: 502 });
     }
   }
