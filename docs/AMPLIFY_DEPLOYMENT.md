@@ -2,9 +2,9 @@
 
 ## Current target and verification boundary
 
-The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The owner also confirmed a different AWS account is now in use. The active account, CLI profile, region, branch mapping, automatic-build settings and runtime IAM role have not been verified in that account.
+The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The app was found in AWS account `515048575435`, region `us-west-1`, using CLI profile `cswap-catalyst`. Its `preprod` branch has automatic builds enabled; its `mainnet` branch does not. Check current settings before each deployment.
 
-Older instructions naming account `515048575435`, profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
+Older instructions naming profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
 
 The repository pins Next.js 15.5.25. `next.config.ts` enables asynchronous WebAssembly for Lucid, and `amplify.yml` builds the `.next` SSR artifact. Confirm the target app is configured for Next.js SSR; do not infer its live settings from this repository.
 
@@ -12,8 +12,13 @@ The repository pins Next.js 15.5.25. `next.config.ts` enables asynchronous WebAs
 
 The canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) lists
 the hosted values, their visibility, and secret-handling rules. For Preprod,
-configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod` and the appropriate server-side
-`BLOCKFROST_PROJECT_ID` / `BLOCKFROST_IPFS_PROJECT_ID` values.
+configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
+`BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
+and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The separate
+`BLOCKFROST_IPFS_PROJECT_ID` remains necessary while hosted mint uploads use
+the existing IPFS service. Set the URL and key together on the `preprod`
+branch, preserving its other environment variables. Never place the key in
+the URL or a `NEXT_PUBLIC_` variable.
 
 Marketplace Instant Sell prices are stored in the on-chain shared pool. The separate S3 operator price book has been removed; no `PRICE_BOOK_BUCKET` or `PRICE_BOOK_KEY` is needed.
 

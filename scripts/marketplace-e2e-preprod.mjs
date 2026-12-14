@@ -12,6 +12,7 @@ import { readFile } from 'node:fs/promises';
 import { buildMarketAction, decodeMarketListing, decodeSharedPool, listingDatum, lpWithdrawal, marketAddressData, marketUnit, nextPool } from '../src/lib/marketplace.ts';
 import { assertDeployment, bootstrapBuilder, deploymentScripts, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
 import { preprodHarness, ROLES, ROOT } from './lib/preprod-harness.mjs';
+import { blockfrostBaseUrl } from '../src/lib/blockfrost-endpoint.mjs';
 
 const FUND = 300_000_000n, LOCKED = 3_000_000n, QTY = 10n;
 const h = await preprodHarness('marketplace-e2e-preprod', {
@@ -98,7 +99,7 @@ await step('direct: buy (tagged seller payment)', async () => {
   const listing = await listingAt(5_000_002n), before = await balance(buyer.address, FT);
   const hash = await act('treasury', { kind: 'buy', listing });
   if (await balance(buyer.address, FT) !== before + QTY) throw new Error('Buyer did not receive the RWA.');
-  const tx = await (await fetch(`https://cardano-preprod.blockfrost.io/api/v0/txs/${hash}/utxos`, { headers: { project_id: process.env.BLOCKFROST_PROJECT_ID } })).json();
+  const tx = await (await fetch(`${blockfrostBaseUrl(process.env.BLOCKFROST_API_URL)}/txs/${hash}/utxos`, { headers: { project_id: process.env.BLOCKFROST_PROJECT_ID } })).json();
   const paid = tx.outputs.find(o => o.address === seller.address && o.inline_datum);
   if (!paid || paid.inline_datum !== data(c(0, [listing.utxo.txHash, BigInt(listing.utxo.outputIndex)]))) throw new Error('Seller payment is not tagged with the listing reference.');
   return hash;

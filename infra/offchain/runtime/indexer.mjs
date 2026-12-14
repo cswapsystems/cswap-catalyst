@@ -108,16 +108,16 @@ export function createIndexer({ store, blockfrost, watchedAddresses, network, no
 }
 
 let secret;
-async function projectId() {
+async function providerConfig() {
   if (secret) return secret;
   const response = await new SecretsManagerClient({}).send(new GetSecretValueCommand({ SecretId: requireEnvironment("BLOCKFROST_SECRET_ARN") }));
   const parsed = JSON.parse(response.SecretString || "{}");
   if (!parsed.projectId || parsed.projectId === "UNCONFIGURED") throw new Error("Blockfrost secret is not configured.");
-  secret = parsed.projectId;
+  secret = { projectId: parsed.projectId, baseUrl: parsed.baseUrl };
   return secret;
 }
 
 export async function handler() {
   const network = requireEnvironment("CARDANO_NETWORK");
-  return createIndexer({ store: createStore(), blockfrost: createBlockfrostClient({ network, projectId: await projectId() }), watchedAddresses: parseWatchedAddresses(), network })();
+  return createIndexer({ store: createStore(), blockfrost: createBlockfrostClient({ network, ...await providerConfig() }), watchedAddresses: parseWatchedAddresses(), network })();
 }

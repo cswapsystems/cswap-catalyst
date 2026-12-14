@@ -3,9 +3,17 @@ const bases = {
   mainnet: "https://cardano-mainnet.blockfrost.io/api/v0",
 };
 
-export function createBlockfrostClient({ network, projectId, fetchImpl = fetch }) {
-  const base = bases[network];
-  if (!base) throw new Error(`Unsupported Cardano network: ${network}`);
+export function createBlockfrostClient({ network, projectId, baseUrl, fetchImpl = fetch }) {
+  const fallback = bases[network];
+  if (!fallback) throw new Error(`Unsupported Cardano network: ${network}`);
+  const raw = (baseUrl || fallback).trim();
+  let parsed;
+  try { parsed = new URL(raw); }
+  catch { throw new Error("Blockfrost base URL must be an absolute HTTPS URL."); }
+  if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("Blockfrost base URL must be HTTPS without credentials, query, or fragment.");
+  }
+  const base = parsed.href.replace(/\/+$/, "");
   async function request(path, optional404 = false) {
     const response = await fetchImpl(`${base}${path}`, { headers: { project_id: projectId, accept: "application/json" } });
     if (optional404 && response.status === 404) return [];

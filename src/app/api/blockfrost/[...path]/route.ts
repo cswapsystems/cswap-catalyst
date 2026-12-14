@@ -1,10 +1,9 @@
 import { blockfrostPostLimit, blockfrostQuery, isAllowedBlockfrostRequest } from "@/lib/blockfrost-allowlist";
+import { blockfrostBaseUrl } from "@/lib/blockfrost-endpoint.mjs";
 import { DEFAULT_DOLOS_MINIBF_URL, isTransactionMintsRequest, requiresBlockfrost } from "@/lib/chain-upstream";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-
-const blockfrostBaseUrl = "https://cardano-preprod.blockfrost.io/api/v0";
 
 async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[...path]">) {
   const { path } = await context.params;
@@ -21,7 +20,9 @@ async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[.
     body = await request.arrayBuffer();
     if (body.byteLength > limit) return Response.json({ error: "Request body is too large." }, { status: 413 });
   }
-  const baseUrl = useBlockfrost ? blockfrostBaseUrl : (process.env.DOLOS_MINIBF_URL || DEFAULT_DOLOS_MINIBF_URL).replace(/\/+$/, "");
+  let baseUrl: string;
+  try { baseUrl = useBlockfrost ? blockfrostBaseUrl(process.env.BLOCKFROST_API_URL) : (process.env.DOLOS_MINIBF_URL || DEFAULT_DOLOS_MINIBF_URL).replace(/\/+$/, ""); }
+  catch { return Response.json({ error: "Chain provider URL is invalid." }, { status: 503 }); }
   const mintsRequest = isTransactionMintsRequest(path, request.method);
   const upstreamPath = mintsRequest ? ["txs", path[1], "cbor"] : path;
   const endpoint = `${baseUrl}/${upstreamPath.join("/")}${blockfrostQuery(new URL(request.url).searchParams)}`;
@@ -47,7 +48,10 @@ async function proxy(request: Request, context: RouteContext<"/api/blockfrost/[.
       return Response.json({ error: "Unable to decode transaction mints." }, { status: 502 });
     }
   }
-  return new Response(await response.arrayBuffer(), { status: response.status, headers: { "content-type": response.headers.get("content-type") ?? "application/json" } });
+  const headers = new Headers({ "content-type": response.headers.get("content-type") ?? "application/json" });
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) headers.set("retry-after", retryAfter);
+  return new Response(await response.arrayBuffer(), { status: response.status, headers });
   } catch {
     return Response.json({ error: "Chain provider is temporarily unreachable. Retry shortly." }, { status: 503 });
   }

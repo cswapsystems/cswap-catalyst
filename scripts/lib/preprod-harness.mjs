@@ -3,6 +3,7 @@
 // attack checks that require rejection by both local and node evaluation.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import * as t from '@lucid-evolution/lucid';
+import { blockfrostBaseUrl } from '../../src/lib/blockfrost-endpoint.mjs';
 
 export const ROOT = new URL('../../', import.meta.url);
 export const ROLES = ['admin', 'custody', 'treasury', 'settlement'];
@@ -11,7 +12,7 @@ export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function preprodHarness(name, { watched = () => [] } = {}) {
   process.loadEnvFile(new URL('.env.local', ROOT));
   if (!process.env.BLOCKFROST_PROJECT_ID || !process.env.CARDANO_WALLET_SEED) throw new Error('BLOCKFROST_PROJECT_ID and CARDANO_WALLET_SEED are required.');
-  const lucid = await t.Lucid(new t.Blockfrost('https://cardano-preprod.blockfrost.io/api/v0', process.env.BLOCKFROST_PROJECT_ID), 'Preprod');
+  const lucid = await t.Lucid(new t.Blockfrost(blockfrostBaseUrl(process.env.BLOCKFROST_API_URL), process.env.BLOCKFROST_PROJECT_ID), 'Preprod');
   const phrases = { team: process.env.CARDANO_WALLET_SEED };
   for (const role of ROLES) phrases[role] = (await readFile(new URL(`wallets/${role}/seed.mnemonic`, ROOT), 'utf8')).trim();
   const wallets = {};

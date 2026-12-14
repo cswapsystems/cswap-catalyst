@@ -2,6 +2,7 @@ import { readFile, writeFile, rename, open, unlink } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import * as t from '@lucid-evolution/lucid';
 import { buildMarketAction } from '../src/lib/marketplace.ts';
+import { blockfrostBaseUrl } from '../src/lib/blockfrost-endpoint.mjs';
 import { assertDeployment, blueprintDigest, bootstrapBuilder, deploymentScripts, freshDeployment, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
 
 const DEPLOYMENT = new URL('../marketplace-deployment.preprod.json', import.meta.url);
@@ -20,7 +21,7 @@ async function context() {
   process.loadEnvFile(new URL('../.env.local', import.meta.url));
   const { CARDANO_WALLET_SEED: seed, BLOCKFROST_PROJECT_ID: key } = process.env;
   if (!seed || !key) throw new Error('CARDANO_WALLET_SEED and BLOCKFROST_PROJECT_ID are required.');
-  const provider = new t.Blockfrost('https://cardano-preprod.blockfrost.io/api/v0', key);
+  const provider = new t.Blockfrost(blockfrostBaseUrl(process.env.BLOCKFROST_API_URL), key);
   const lucid = await t.Lucid(provider, 'Preprod');
   lucid.selectWallet.fromSeed(seed);
   const address = await lucid.wallet().address();

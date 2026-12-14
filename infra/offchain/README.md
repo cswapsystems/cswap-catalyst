@@ -37,10 +37,10 @@ The indexer trusts only the one output at that address holding exactly one ident
 `BlockfrostSecretArn` must identify an AWS Secrets Manager secret whose JSON value is:
 
 ```json
-{"projectId":"preprod..."}
+{"projectId":"<port-api-key>","baseUrl":"https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0"}
 ```
 
-Never pass a wallet seed, signing key, or Blockfrost project ID as a public frontend variable. The Lambda execution role can read only the named secret. Mainnet should be deployed with `EnableIndexer=false` until mainnet addresses and a mainnet Blockfrost project are explicitly configured.
+`baseUrl` is optional; omitting it preserves the current blockfrost.io default. Use the unauthenticated Demeter base URL and keep the key in `projectId`, not in the hostname. Never pass a wallet seed, signing key, or Blockfrost API key as a public frontend variable. The Lambda execution role can read only the named secret. The indexer remains deferred; do not deploy it as part of the app provider switch. Mainnet should be deployed with `EnableIndexer=false` until mainnet addresses and a mainnet port are explicitly configured.
 
 ## Future build and deployment reference — deferred
 

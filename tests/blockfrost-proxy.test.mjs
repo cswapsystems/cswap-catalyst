@@ -1,11 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Blockfrost } from "@lucid-evolution/provider";
+import { blockfrostBaseUrl, DEFAULT_PREPROD_BLOCKFROST_URL } from "../src/lib/blockfrost-endpoint.mjs";
 import { blockfrostPostLimit, blockfrostQuery, isAllowedBlockfrostRequest } from "../src/lib/blockfrost-allowlist.ts";
 import { DEFAULT_DOLOS_MINIBF_URL, isTransactionMintsRequest, requiresBlockfrost } from "../src/lib/chain-upstream.ts";
 
 const hash = "ab".repeat(32), unit = "cd".repeat(28) + "4e4654", address = "addr_test1qz" + "x".repeat(50);
 const allowed = (method, path) => isAllowedBlockfrostRequest(method, path.split("/"));
+
+test("the evaluation endpoint accepts a Demeter base URL without URL credentials", () => {
+  assert.equal(blockfrostBaseUrl(), DEFAULT_PREPROD_BLOCKFROST_URL);
+  assert.equal(blockfrostBaseUrl("https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0/"), "https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0");
+  for (const unsafe of ["http://example.com/api/v0", "https://key@example.com/api/v0", "https://example.com/api/v0?key=secret"]) {
+    assert.throws(() => blockfrostBaseUrl(unsafe), /HTTPS|credentials/);
+  }
+});
 
 test("app and Lucid read endpoints are allowed", () => {
   for (const path of ["epochs/latest/parameters", "network", `addresses/${address}/utxos`, `addresses/${address}/utxos/${unit}`, `addresses/${address}/transactions`,
