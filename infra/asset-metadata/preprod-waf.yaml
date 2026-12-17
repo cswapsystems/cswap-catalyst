@@ -1,0 +1,63 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Rate limit public Preprod RWA uploads at the Amplify edge.
+
+Parameters:
+  AmplifyAppArn:
+    Type: String
+    AllowedPattern: 'arn:aws:amplify:[a-z0-9-]+:[0-9]{12}:apps/d[a-z0-9]+'
+
+Resources:
+  UploadWebAcl:
+    Type: AWS::WAFv2::WebACL
+    Properties:
+      Name: cswap-preprod-upload-guard
+      Scope: CLOUDFRONT
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        CloudWatchMetricsEnabled: true
+        MetricName: cswapPreprodUploadGuard
+        SampledRequestsEnabled: true
+      Rules:
+        - Name: LimitAssetUploadsByIp
+          Priority: 0
+          Action:
+            Block: {}
+          VisibilityConfig:
+            CloudWatchMetricsEnabled: true
+            MetricName: cswapPreprodUploadRate
+            SampledRequestsEnabled: true
+          Statement:
+            RateBasedStatement:
+              Limit: 30
+              EvaluationWindowSec: 300
+              AggregateKeyType: IP
+              ScopeDownStatement:
+                AndStatement:
+                  Statements:
+                    - ByteMatchStatement:
+                        FieldToMatch:
+                          UriPath: {}
+                        SearchString: /api/asset-files/upload
+                        PositionalConstraint: EXACTLY
+                        TextTransformations:
+                          - Priority: 0
+                            Type: NONE
+                    - ByteMatchStatement:
+                        FieldToMatch:
+                          Method: {}
+                        SearchString: POST
+                        PositionalConstraint: EXACTLY
+                        TextTransformations:
+                          - Priority: 0
+                            Type: NONE
+
+  AmplifyAssociation:
+    Type: AWS::WAFv2::WebACLAssociation
+    Properties:
+      ResourceArn: !Ref AmplifyAppArn
+      WebACLArn: !GetAtt UploadWebAcl.Arn
+
+Outputs:
+  WebAclArn:
+    Value: !GetAtt UploadWebAcl.Arn

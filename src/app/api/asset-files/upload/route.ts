@@ -7,10 +7,12 @@ export const runtime = "nodejs";
 const chain = "preprod" as const;
 
 export async function POST(request: Request) {
-  const bucket = process.env.ASSET_FILES_BUCKET;
-  const region = process.env.ASSET_FILES_REGION || process.env.AWS_REGION;
+  // Preprod's public storage identifiers are committed so the branch can use its
+  // existing Amplify environment without replacing unrelated secret variables.
+  const bucket = process.env.ASSET_FILES_BUCKET || "cswap-rwa-assets-preprod-515048575435";
+  const region = process.env.ASSET_FILES_REGION || "us-west-1";
   let publicBase: string;
-  try { publicBase = storageBaseUrl(process.env.ASSET_FILES_PUBLIC_BASE_URL); }
+  try { publicBase = storageBaseUrl(process.env.ASSET_FILES_PUBLIC_BASE_URL || "https://d28l3jttcey18e.cloudfront.net"); }
   catch { return Response.json({ error: "Public asset storage is not configured." }, { status: 503 }); }
   if (!bucket || !region) return Response.json({ error: "Public asset storage is not configured." }, { status: 503 });
 

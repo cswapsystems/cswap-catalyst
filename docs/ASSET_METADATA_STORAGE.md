@@ -24,7 +24,9 @@ aws cloudformation describe-stacks --profile cswap-catalyst --region us-west-1 \
   --stack-name cswap-asset-metadata-preprod --query 'Stacks[0].Outputs'
 ```
 
-Attach `ComputeRoleArn` to the Preprod Amplify branch as its SSR compute role. Set `ASSET_FILES_BUCKET` to `BucketName`, `ASSET_FILES_REGION` to `us-west-1`, and `ASSET_FILES_PUBLIC_BASE_URL` to `PublicBaseUrl` in that branch's environment. Configure an AWS WAF upload-path rule and rate limit for `/api/asset-files/upload` before enabling the variables. Then redeploy the branch and run the browser checks below. Mainnet needs its own stack, role, environment values, edge limits, and review; do not reuse the Preprod bucket or URL. The stack retains the S3 bucket on deletion, so removing the stack does not delete published evidence.
+Attach `ComputeRoleArn` to the Preprod Amplify branch as its SSR compute role. The Preprod WAF template at `infra/asset-metadata/preprod-waf.yaml` limits POST requests to `/api/asset-files/upload` to 30 per IP in five minutes. Deploy it in `us-east-1` with the Preprod Amplify app ARN before enabling uploads. WAF attachment adds a recurring charge. Then redeploy the branch and run the browser checks below. Mainnet needs its own stack, role, environment values, edge limits, and review; do not reuse the Preprod bucket or URL. The stack retains the S3 bucket on deletion, so removing the stack does not delete published evidence.
+
+Preprod uses the committed public identifiers for stack `cswap-asset-metadata-preprod` in the `cswap-catalyst` AWS account: bucket `cswap-rwa-assets-preprod-515048575435`, region `us-west-1`, and CDN `https://d28l3jttcey18e.cloudfront.net`. The branch's existing environment variables are preserved; explicit `ASSET_FILES_*` variables override these defaults for local or future deployments. The upload IAM role is attached separately. The Preprod WAF stack is `cswap-preprod-upload-waf` in `us-east-1`.
 
 ## Mint and read sequence
 

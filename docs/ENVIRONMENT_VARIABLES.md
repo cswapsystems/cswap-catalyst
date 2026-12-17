@@ -15,9 +15,9 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
 | `BLOCKFROST_API_URL` | For Demeter | Server only | Blockfrost-compatible Cardano API base URL, including `/api/v0`. Use the unauthenticated Preprod Demeter port URL. When unset, the old blockfrost.io URL remains the fallback. |
 | `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Demeter port key sent in the `project_id` header for reads, submission, evaluation, and Preprod deployment/acceptance scripts. |
-| `ASSET_FILES_BUCKET` | For new mint uploads | Server only | S3 bucket for public, content-addressed asset files. Use a separate bucket for each network. |
-| `ASSET_FILES_REGION` | For new mint uploads | Server only | Region of the asset bucket; defaults to `AWS_REGION` when omitted. |
-| `ASSET_FILES_PUBLIC_BASE_URL` | For new mint uploads | Server only | Credential-free HTTPS CloudFront base URL serving the asset bucket. The URL is recorded in mint metadata. |
+| `ASSET_FILES_BUCKET` | Optional Preprod override | Server only | S3 bucket for public, content-addressed asset files. The Preprod branch has committed public storage identifiers; use a separate bucket for each network. |
+| `ASSET_FILES_REGION` | Optional Preprod override | Server only | Region of the asset bucket. The Preprod default is `us-west-1`. |
+| `ASSET_FILES_PUBLIC_BASE_URL` | Optional Preprod override | Server only | Credential-free HTTPS CloudFront base URL serving the asset bucket. The URL is recorded in mint metadata. |
 | `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Team payment-key hash used by recovery and shared-pool controls. The committed Preprod marketplace manifest supplies the default. |
 | `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
 | `NEXT_PUBLIC_QUOTE_POOL_ADDRESS` | No | Browser | Local shared quote-pool address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
@@ -91,7 +91,7 @@ Preprod build:
 
 - `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
 - `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter chain access
-- `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, and `ASSET_FILES_PUBLIC_BASE_URL` when hosted mint uploads are enabled
+- The Preprod branch already contains its public S3/CloudFront identifiers; use `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, and `ASSET_FILES_PUBLIC_BASE_URL` only to override them. The SSR compute role and WAF rule are still required.
 - `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
 
 The build uses the committed Marketplace deployment manifest for the orderbook,

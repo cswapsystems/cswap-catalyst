@@ -16,9 +16,11 @@ configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
 `BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
 and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The separate
 `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, and `ASSET_FILES_PUBLIC_BASE_URL`
-enable new mint uploads through S3 and CloudFront. Set the chain URL and key together on the `preprod`
+can override the Preprod branch's committed public S3/CloudFront identifiers. New mint uploads also require the scoped SSR compute role and the Preprod upload WAF rule. Set the chain URL and key together on the `preprod`
 branch, preserving its other environment variables. Never place the key in
 the URL or a `NEXT_PUBLIC_` variable.
+
+The Preprod asset stack is `cswap-asset-metadata-preprod` in `us-west-1`; its upload role is attached to the `preprod` branch. The upload WAF stack is `cswap-preprod-upload-waf` in `us-east-1` and is associated with the Amplify app. See [public asset storage](ASSET_METADATA_STORAGE.md) for the architecture and browser checks. The indexer deployment remains deferred.
 
 Marketplace Instant Sell prices are stored in the on-chain shared pool. The separate S3 operator price book has been removed; no `PRICE_BOOK_BUCKET` or `PRICE_BOOK_KEY` is needed.
 
