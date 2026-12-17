@@ -21,6 +21,7 @@
     "test:browser": "playwright test",
     "dex:preprod": "node scripts/dex-preprod.mjs",
     "marketplace:preprod": "node --experimental-strip-types scripts/marketplace-preprod.mjs",
+    "marketplace:mainnet:plan": "node --experimental-strip-types scripts/plan-mainnet-marketplace.mjs",
     "e2e:marketplace:preprod": "node --experimental-strip-types scripts/marketplace-e2e-preprod.mjs",
     "e2e:dex:preprod": "node --experimental-strip-types scripts/dex-e2e-preprod.mjs"
   },

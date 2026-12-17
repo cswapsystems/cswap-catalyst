@@ -42,6 +42,20 @@ browser build and Amplify. Record only public addresses and payment key hashes
 in deployment records. Verify the admin and batcher hashes differ before
 initialization. Confirm the configured roles from live on-chain state.
 
+## Read-only Marketplace deployment plan
+
+The `marketplace:mainnet:plan` command derives the first Mainnet registry,
+shared-pool identity, policy IDs and four reference-script deposits without a
+signing key. It requires the three public addresses in ignored
+`.data/mainnet-wallets.json` and a confirmed Admin ADA-only output of at least
+30 ADA. Put the Mainnet Demeter URL and matching server-side API key in ignored
+`.env.mainnet.local`, then run
+`npm run marketplace:mainnet:plan -- <tx-hash>#<output-index>`.
+The command checks Mainnet genesis, confirms that the output is unspent at the
+Admin address, and uses live protocol parameters for reference deposits. The
+reported minimum excludes fees, collateral, operating balances and initial
+liquidity. Review those costs and the derived identities before any signing.
+
 ## Implementation and release checks
 
 The baseline is integration commit `a5e100c`. The Marketplace was initialized on Preprod. End-to-end acceptance with real wallets remains pending.

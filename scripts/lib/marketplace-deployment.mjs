@@ -61,6 +61,42 @@ export function initialPoolDatum(deployment) {
   ]));
 }
 
+// Construct the first Mainnet identities from one reviewed, unspent Admin UTxO.
+// This is pure planning; bootstrapBuilder signs nothing and submits nothing.
+export function initialMainnetDeployment(code, seed, admin, batcher) {
+  assertRoles({ team: admin, batcher });
+  if (!/^[0-9a-f]{64}$/.test(seed?.txHash) || !Number.isSafeInteger(seed.outputIndex) || seed.outputIndex < 0) {
+    throw new Error('A valid Mainnet bootstrap output reference is required.');
+  }
+  const poolName = t.fromText('CSWAP_QUOTE_POOL');
+  const registryName = t.fromText('CSWAP_REGISTRY');
+  const lpName = t.fromText('CSWAP_POOL_LP');
+  const inventoryName = t.fromText('CSWAP_INVENTORY');
+  const outRef = new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]);
+  const identity = poolIdentityScript(code, seed, poolName, admin, batcher, 'mainnet');
+  const registryIdentity = script(code, 'one_shot.one_shot.mint', [outRef, registryName]);
+  const deployment = {
+    schemaVersion: 14, network: 'mainnet', team: admin, batcher,
+    blueprintDigest: blueprintDigest(code),
+    registry: { token: t.mintingPolicyToId(registryIdentity) + registryName, issuer: admin,
+      initialDatum: t.Data.to(new t.Constr(0, [0n, []])) },
+    pool: { token: t.mintingPolicyToId(identity) + poolName,
+      identitySeed: { txHash: seed.txHash, outputIndex: seed.outputIndex },
+      lpToken: '0'.repeat(56) + lpName, inventoryToken: '0'.repeat(56) + inventoryName,
+      quoteUnit: 'lovelace', minCashReserve: '20000000' },
+    referenceScripts: [],
+  };
+  const derived = deploymentScripts(code, deployment);
+  deployment.orderbookAddress = derived.orderbookAddress;
+  deployment.pool.address = derived.poolAddress;
+  deployment.registry.address = derived.registryAddress;
+  deployment.pool.lpToken = t.mintingPolicyToId(derived.lp) + lpName;
+  deployment.pool.inventoryToken = t.mintingPolicyToId(derived.inventory) + inventoryName;
+  const custody = t.scriptFromNative({ type: 'sig', keyHash: admin });
+  deployment.referenceCustody = { address: t.validatorToAddress('Mainnet', custody), script: custody };
+  return { deployment, identity, registryIdentity, scripts: derived };
+}
+
 export function freshDeployment(code, previous, seed, teamKey, registrySnapshot, batcher = previous.batcher) {
   if (previous.network !== 'preprod' || previous.team !== teamKey) throw new Error('Fresh deployment requires the configured Preprod Team wallet.');
   assertRoles({ team: teamKey, batcher });

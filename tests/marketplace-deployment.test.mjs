@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as t from '@lucid-evolution/lucid';
-import { assertDeployment, bootstrapBuilder, deploymentScripts, freshDeployment, initialPoolDatum, poolIdentityScript, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
+import { assertDeployment, bootstrapBuilder, deploymentScripts, freshDeployment, initialMainnetDeployment, initialPoolDatum, poolIdentity, poolIdentityScript, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
 import { journaledSubmit } from '../scripts/marketplace-preprod.mjs';
 import { buildMarketAction, decodeSharedPool } from '../src/lib/marketplace.ts';
 const blueprint = JSON.parse(await readFile(new URL('../contracts/marketplace/plutus.json', import.meta.url), 'utf8'));
@@ -20,6 +20,28 @@ test('deployment derivation uses the selected Cardano address network', () => {
   assert.match(preprodScripts.orderbookAddress, /^addr_test1/);
   assert.equal(t.getAddressDetails(preprodScripts.orderbookAddress).networkId, 0);
   assert.throws(() => deploymentScripts(code, { ...previous, network: 'preview' }), /Unsupported Cardano deployment network/);
+});
+
+test('initial Mainnet plan binds distinct roles, registry and pool to one seed', () => {
+  const seed = { txHash: 'ab'.repeat(32), outputIndex: 2 };
+  const admin = 'cd'.repeat(28), batcher = 'ef'.repeat(28);
+  const { deployment, scripts, identity, registryIdentity } = initialMainnetDeployment(code, seed, admin, batcher);
+  assert.equal(deployment.network, 'mainnet');
+  assert.equal(deployment.team, admin);
+  assert.equal(deployment.batcher, batcher);
+  assert.equal(deployment.pool.quoteUnit, 'lovelace');
+  assert.equal(deployment.pool.identitySeed.txHash, seed.txHash);
+  assert.equal(deployment.registry.token.slice(0, 56), t.mintingPolicyToId(registryIdentity));
+  assert.equal(deployment.pool.token.slice(0, 56), t.mintingPolicyToId(identity));
+  assert.equal(t.Data.from(deployment.registry.initialDatum).fields[0], 0n);
+  assert.deepEqual(t.Data.from(deployment.registry.initialDatum).fields[1], []);
+  assert.ok(poolIdentity(code, deployment));
+  assert.equal(scripts.orderbookAddress, deployment.orderbookAddress);
+  for (const address of [deployment.orderbookAddress, deployment.pool.address, deployment.registry.address, deployment.referenceCustody.address]) {
+    assert.equal(t.getAddressDetails(address).networkId, 1);
+  }
+  assert.throws(() => initialMainnetDeployment(code, seed, admin, admin), /distinct/);
+  assert.throws(() => initialMainnetDeployment(code, { ...seed, txHash: 'zz' }, admin, batcher), /valid Mainnet bootstrap/);
 });
 
 test('fresh deployment uses real one-shot identities, preserves registry entries and supports funded pool transactions', async () => {
