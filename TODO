@@ -7,6 +7,7 @@ records. See docs/TODO for the wallet and database backlog.
 [x] Require the full fraction supply to redeem new vaults.
 [x] Verify the fresh Preprod pool and four reference scripts on chain.
 [x] Validate the three proposed Mainnet addresses and distinct payment keys locally.
+[x] Derive Marketplace script addresses for Mainnet without the Preprod address guard.
 
 [ ] Complete Preprod acceptance on a separate client. Keep the current site
     and existing positions accessible. Fund the test batcher, seed liquidity,

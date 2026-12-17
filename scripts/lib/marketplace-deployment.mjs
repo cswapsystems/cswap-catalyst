@@ -4,6 +4,11 @@ import { decodeSharedPool, marketAddressData, marketAssetData, marketUnit } from
 import { decodeRegistryDatum } from '../../src/lib/asset-registry.ts';
 
 export const referenceNames = ['orderbook', 'pool', 'lp', 'inventory'];
+function lucidNetwork(network) {
+  if (network === 'preprod') return 'Preprod';
+  if (network === 'mainnet') return 'Mainnet';
+  throw new Error('Unsupported Cardano deployment network.');
+}
 const asset = unit => ({ policyId: unit.slice(0, 56), assetName: unit.slice(56) });
 const data = unit => marketAssetData(t, asset(unit));
 const script = (code, title, params = []) => {
@@ -13,28 +18,32 @@ const script = (code, title, params = []) => {
 export const blueprintDigest = code => createHash('sha256').update(JSON.stringify(Object.entries(code).sort(([a], [b]) => a.localeCompare(b)))).digest('hex');
 
 export function deploymentScripts(code, deployment) {
+  const network = lucidNetwork(deployment.network);
+  const expectedNetworkId = deployment.network === 'mainnet' ? 1 : 0;
   const orderbook = script(code, 'marketplace_listing_escrow.marketplace_listing_escrow.spend');
-  const orderbookAddress = t.validatorToAddress('Preprod', orderbook);
-  const pool = script(code, 'shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, orderbookAddress)]);
+  const orderbookAddress = t.validatorToAddress(network, orderbook);
+  const pool = script(code, 'shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, orderbookAddress, expectedNetworkId)]);
   const lp = script(code, 'pool_share_policy.pool_share_policy.mint', [data(deployment.pool.token), deployment.pool.lpToken.slice(56)]);
   const inventory = script(code, 'pool_inventory_receipt_policy.pool_inventory_receipt_policy.mint', [data(deployment.pool.token), deployment.pool.inventoryToken.slice(56), deployment.batcher]);
   const registry = script(code, 'asset_registry.asset_registry.spend', [data(deployment.registry.token), deployment.registry.issuer]);
-  return { orderbook, orderbookAddress, pool, poolAddress: t.validatorToAddress('Preprod', pool), lp, inventory, registry, registryAddress: t.validatorToAddress('Preprod', registry) };
+  return { orderbook, orderbookAddress, pool, poolAddress: t.validatorToAddress(network, pool), lp, inventory, registry, registryAddress: t.validatorToAddress(network, registry) };
 }
 
-export function poolIdentityScript(code, seed, name, team, batcher) {
+export function poolIdentityScript(code, seed, name, team, batcher, deploymentNetwork = 'preprod') {
+  const network = lucidNetwork(deploymentNetwork);
+  const expectedNetworkId = deploymentNetwork === 'mainnet' ? 1 : 0;
   const orderbook = script(code, 'marketplace_listing_escrow.marketplace_listing_escrow.spend');
-  const pool = script(code, 'shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, t.validatorToAddress('Preprod', orderbook))]);
+  const pool = script(code, 'shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, t.validatorToAddress(network, orderbook), expectedNetworkId)]);
   return script(code, 'pool_identity.pool_identity.mint', [
     new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), name,
-    marketAddressData(t, t.validatorToAddress('Preprod', pool)), team, batcher,
+    marketAddressData(t, t.validatorToAddress(network, pool), expectedNetworkId), team, batcher,
   ]);
 }
 
 export function poolIdentity(code, deployment) {
   const seed = deployment.pool.identitySeed;
   if (!seed) return undefined;
-  const identity = poolIdentityScript(code, seed, deployment.pool.token.slice(56), deployment.team, deployment.batcher);
+  const identity = poolIdentityScript(code, seed, deployment.pool.token.slice(56), deployment.team, deployment.batcher, deployment.network);
   return t.mintingPolicyToId(identity) === deployment.pool.token.slice(0, 56) ? { script: identity, redeemer: t.Data.to(new t.Constr(0, [])) } : undefined;
 }
 

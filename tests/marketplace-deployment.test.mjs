@@ -2,12 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as t from '@lucid-evolution/lucid';
-import { assertDeployment, bootstrapBuilder, freshDeployment, initialPoolDatum, poolIdentityScript, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
+import { assertDeployment, bootstrapBuilder, deploymentScripts, freshDeployment, initialPoolDatum, poolIdentityScript, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
 import { journaledSubmit } from '../scripts/marketplace-preprod.mjs';
 import { buildMarketAction, decodeSharedPool } from '../src/lib/marketplace.ts';
 const blueprint = JSON.parse(await readFile(new URL('../contracts/marketplace/plutus.json', import.meta.url), 'utf8'));
 const code = Object.fromEntries(blueprint.validators.map(v => [v.title, v.compiledCode]));
 const previous = JSON.parse(await readFile(new URL('../marketplace-deployment.preprod.json', import.meta.url), 'utf8'));
+
+test('deployment derivation uses the selected Cardano address network', () => {
+  const mainnetDeployment = { ...previous, network: 'mainnet' };
+  const mainnetScripts = deploymentScripts(code, mainnetDeployment);
+  for (const address of [mainnetScripts.orderbookAddress, mainnetScripts.poolAddress, mainnetScripts.registryAddress]) {
+    assert.match(address, /^addr1/);
+    assert.equal(t.getAddressDetails(address).networkId, 1);
+  }
+  const preprodScripts = deploymentScripts(code, previous);
+  assert.match(preprodScripts.orderbookAddress, /^addr_test1/);
+  assert.equal(t.getAddressDetails(preprodScripts.orderbookAddress).networkId, 0);
+  assert.throws(() => deploymentScripts(code, { ...previous, network: 'preview' }), /Unsupported Cardano deployment network/);
+});
 
 test('fresh deployment uses real one-shot identities, preserves registry entries and supports funded pool transactions', async () => {
   const account = t.generateEmulatorAccount({ lovelace: 2_000_000_000n });

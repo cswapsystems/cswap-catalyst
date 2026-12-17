@@ -24,9 +24,9 @@ export function marketAsset(value: unknown): MarketAsset {
   return { policyId: policyId as string, assetName: assetName as string };
 }
 export const marketAssetData = (tools: Tools, asset: MarketAsset) => new tools.Constr(0, [asset.policyId, asset.assetName]);
-export function marketAddressData(tools: Tools, address: string): Data {
+export function marketAddressData(tools: Tools, address: string, expectedNetworkId: 0 | 1 = networkId): Data {
   const details = tools.getAddressDetails(address);
-  if (!details.paymentCredential || details.networkId !== networkId) throw new Error(`A ${lucidNetwork} payment address is required.`);
+  if (!details.paymentCredential || details.networkId !== expectedNetworkId) throw new Error(`A ${expectedNetworkId === 1 ? 'Mainnet' : 'Preprod'} payment address is required.`);
   const cred = (value: NonNullable<typeof details.paymentCredential>) => value.type === "Key" ? { PubKeyCredential: [value.hash] } : { ScriptCredential: [value.hash] };
   return tools.Data.from(tools.Data.to({ addressCredential: cred(details.paymentCredential), addressStakingCredential: details.stakeCredential ? { StakingHash: [cred(details.stakeCredential)] } : null } as never, tools.AddressSchema as never));
 }
