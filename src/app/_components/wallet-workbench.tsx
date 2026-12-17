@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import { useCallback, useEffect, useState } from "react";
 import { formatWalletAda, summarizeWalletAssets } from "@/lib/wallet-assets";
@@ -51,7 +52,7 @@ export default function WalletWorkbench({ team = false }: { team?: boolean }) {
     <main id="main-content" tabIndex={-1} className="page-main">
       <section className="hero">
         <div>
-          <span className="eyebrow">Connected wallet · Preprod</span>
+          <span className="eyebrow">Connected wallet · {lucidNetwork}</span>
           <h1>{team ? "Team wallet" : "My wallet"}</h1>
           <p>Inspect the public payment key hash and ADA total exposed by the connected Cardano wallet. This page does not request a transaction signature.</p>
         </div>

@@ -8,7 +8,6 @@ const GET_ROUTES = [
   "addresses/:id/transactions",
   "assets/:id",
   "assets/:id/addresses",
-  "assets/:id/metadata",
   "scripts/:id",
   "scripts/:id/cbor",
   "scripts/:id/json",

@@ -1,9 +1,11 @@
+import { lucidNetwork, mainnet } from "../cardano-network.ts";
 import type { LucidEvolution, Script, UTxO } from "@lucid-evolution/lucid";
 import { marketAddressData, marketAsset, marketUnit, outputRef } from "../marketplace";
 import { decodeCardanoAddress } from "../address-codec";
 type Tools = typeof import("@lucid-evolution/lucid");
 export type LegacyRequest = { id: string; utxo: UTxO; seller: string; key: string; unit: string; quantity: bigint; script: Script };
 export async function readLegacyRequests(lucid: LucidEvolution, tools: Tools, owner: string) {
+  if (mainnet) return { requests: [], skipped: 0 };
   const response = await fetch("/api/marketplace-recovery", { cache: "no-store" });
   if (!response.ok) throw new Error("Legacy request recovery archive unavailable.");
   const archive = await response.json();
@@ -11,7 +13,7 @@ export async function readLegacyRequests(lucid: LucidEvolution, tools: Tools, ow
   const key = tools.getAddressDetails(owner).paymentCredential?.hash;
   const found: LegacyRequest[] = [];
   let skipped = 0;
-  for (const utxo of await lucid.utxosAt(tools.validatorToAddress("Preprod", script))) {
+  for (const utxo of await lucid.utxosAt(tools.validatorToAddress(lucidNetwork, script))) {
     try {
       if (!utxo.datum) continue;
       const raw = tools.Data.from(utxo.datum);

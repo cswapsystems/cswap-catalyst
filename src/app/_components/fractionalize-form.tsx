@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import { useEffect, useState } from "react";
 import { useWallet } from "./wallet-context";
@@ -71,13 +72,13 @@ function decodeVaultDatum(value: unknown, tools: typeof import("@lucid-evolution
   if (credential.fields.length !== 1 || typeof credential.fields[0] !== "string") throw new Error("Malformed vault owner credential.");
   const payment = { type: credential.index === 0 ? "Key" as const : "Script" as const, hash: credential.fields[0] };
   let owner: string;
-  if (addressRoot.fields[1] === null) owner = tools.credentialToAddress("Preprod", payment);
+  if (addressRoot.fields[1] === null) owner = tools.credentialToAddress(lucidNetwork, payment);
   else {
     const stake = asConstr(addressRoot.fields[1], "owner stake option");
     const stakeCredential = asConstr(stake.fields[0], "owner stake credential");
     const stakeCredentialHash = asConstr(stakeCredential.fields[0], "owner stake credential hash");
     if (stakeCredentialHash.fields.length !== 1 || typeof stakeCredentialHash.fields[0] !== "string") throw new Error("Malformed owner stake credential.");
-    owner = tools.credentialToAddress("Preprod", payment, { type: stakeCredentialHash.index === 0 ? "Key" : "Script", hash: stakeCredentialHash.fields[0] });
+    owner = tools.credentialToAddress(lucidNetwork, payment, { type: stakeCredentialHash.index === 0 ? "Key" : "Script", hash: stakeCredentialHash.fields[0] });
   }
   asConstr(root.fields[7], "vault seed");
   return {
@@ -96,7 +97,7 @@ async function loadVaultAssets(lucid: import("@lucid-evolution/lucid").LucidEvol
   if (!response.ok || !blueprint.vaultCompiledCode) throw new Error(blueprint.error || "Unable to load the vault validator.");
   const tools = await import("@lucid-evolution/lucid");
   const { Data, validatorToAddress } = tools;
-  const vaultAddress = validatorToAddress("Preprod", { type: "PlutusV3", script: blueprint.vaultCompiledCode });
+  const vaultAddress = validatorToAddress(lucidNetwork, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
   const assets: WalletAsset[] = [];
   for (const utxo of await lucid.utxosAt(vaultAddress)) {
     if (!utxo.datum) continue;
@@ -198,7 +199,7 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
       await assertWalletSession(lucid, address);
 
       const vaultValidator = { type: "PlutusV3" as const, script: blueprint.vaultCompiledCode };
-      const vaultAddress = validatorToAddress("Preprod", vaultValidator);
+      const vaultAddress = validatorToAddress(lucidNetwork, vaultValidator);
       const vaultScriptHash = validatorToScriptHash(vaultValidator);
 
       if (mode !== "split") {

@@ -13,7 +13,8 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | Variable | Required | Visibility | Purpose |
 | --- | --- | --- | --- |
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
-| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Blockfrost Cardano project ID used by the proxy routes and Preprod deployment/acceptance scripts. Use a project for the configured Cardano network. |
+| `BLOCKFROST_API_URL` | For Demeter | Server only | Blockfrost-compatible Cardano API base URL, including `/api/v0`. Use the unauthenticated Preprod Demeter port URL. When unset, the old blockfrost.io URL remains the fallback. |
+| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Demeter port key sent in the `project_id` header for reads, submission, evaluation, and Preprod deployment/acceptance scripts. |
 | `BLOCKFROST_IPFS_PROJECT_ID` | For mint uploads | Server only | Separate Blockfrost IPFS credential used by the IPFS upload route. It is not interchangeable with `BLOCKFROST_PROJECT_ID`. |
 | `WALLET_MEMORY_TABLE_NAME` | For backend wallet history | Server only | Separate DynamoDB table used by `/api/wallet-memory`. The wallet picker still works without it. See [recent wallet memory](WALLET_MEMORY.md). |
 | `WALLET_MEMORY_COOKIE_SECRET` | For backend wallet history | Server only | Stable random secret of at least 32 characters that signs anonymous browser cookies. Never use a `NEXT_PUBLIC_` prefix. |
@@ -29,6 +30,7 @@ For ordinary local development, a minimal `.env.local` is:
 
 ```dotenv
 NEXT_PUBLIC_CARDANO_NETWORK=preprod
+BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0
 BLOCKFROST_PROJECT_ID=
 BLOCKFROST_IPFS_PROJECT_ID=
 ```
@@ -37,6 +39,20 @@ Blank optional overrides can be omitted. Restart the development server after
 changing a `NEXT_PUBLIC_` value. Production builds must also be rebuilt because
 these values are inlined during `next build`.
 
+The Preprod Demeter port base is
+`https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`. The supplied Mainnet
+port base is `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0`, but the
+application's Mainnet build and signing remain gated. Keep their keys separate
+and server-only; never embed a key in the URL or a `NEXT_PUBLIC_` variable.
+Demeter accepts `project_id` headers. Its port supplies the application's chain
+reads, submission and evaluation; the self-hosted Dolos endpoint is no longer
+used. Demeter does not serve `/txs/{hash}/mints` directly, so the app derives
+mint history from transaction CBOR returned by the same port. Its Blockfrost
+port has no IPFS routes. The mint upload service remains separate. Demeter may lag between a
+submitted transaction and its confirmed-transaction lookup, so retain hashes
+and reconcile on chain before retrying. See the
+[Demeter Blockfrost documentation](https://demeter.run/docs/blockfrost).
+
 ## Deployment and acceptance scripts
 
 | Variable | Required | Purpose |
@@ -44,7 +60,8 @@ these values are inlined during `next build`.
 | `CARDANO_WALLET_SEED` | Only for on-chain deployment and Preprod acceptance scripts | Recovery phrase for the local test Team wallet used to sign transactions. Keep it only in ignored local configuration; never configure it in Amplify or expose it to the browser. |
 
 `npm run dex:preprod`, `npm run marketplace:preprod`, and the on-chain Preprod
-acceptance scripts also require `BLOCKFROST_PROJECT_ID`. These commands can
+acceptance scripts also require `BLOCKFROST_PROJECT_ID` and use the optional
+`BLOCKFROST_API_URL`. These commands can
 spend test funds and are separate from building or hosting the application.
 
 ## Build and test tooling
@@ -71,7 +88,7 @@ Configure these values in the confirmed Amplify application for the hosted
 Preprod build:
 
 - `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
-- `BLOCKFROST_PROJECT_ID`
+- `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter chain access
 - `BLOCKFROST_IPFS_PROJECT_ID` when hosted mint uploads are enabled
 - `WALLET_MEMORY_TABLE_NAME` and `WALLET_MEMORY_COOKIE_SECRET` only after the separate wallet-memory table and runtime IAM access are configured
 - `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
@@ -87,7 +104,8 @@ deferred. CloudFormation manages its Lambda environment, including
 `TABLE_NAME`, `CARDANO_NETWORK`, `WATCHED_ADDRESSES`, and
 `BLOCKFROST_SECRET_ARN`; these do not belong in the application's `.env.local`.
 The Blockfrost secret is stored in AWS Secrets Manager as JSON containing a
-`projectId` field.
+`projectId` field and optional `baseUrl`. The indexer remains deferred; changing
+the app provider does not deploy it.
 
 The frontend does not currently consume an off-chain API URL. If the deferred
 stack is resumed, add the integration to the application before introducing a

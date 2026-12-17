@@ -1,4 +1,5 @@
 "use client";
+import { adaUnit, cexplorer, lucidNetwork, networkId } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -99,9 +100,9 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
   async function signingWallet(): Promise<LucidEvolution> {
     checkRegistryNetwork();
     const extension = getCardanoWallet(selectedWalletKey);
-    if (!lucid || !address || walletStatus !== "connected" || !extension) throw new Error("Connect a Cardano wallet on Preprod first.");
+    if (!lucid || !address || walletStatus !== "connected" || !extension) throw new Error(`Connect a Cardano wallet on ${lucidNetwork} first.`);
     const api = await extension.enable();
-    if (await api.getNetworkId() !== 0) throw new Error(`Switch ${walletName} to Preprod.`);
+    if (await api.getNetworkId() !== networkId) throw new Error(`Switch ${walletName} to ${lucidNetwork}.`);
     lucid.selectWallet.fromAPI(api);
     await assertWalletSession(lucid, address);
     return lucid;
@@ -138,13 +139,13 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
       if (credential?.type !== "Key") throw new Error("An issuer payment-key wallet is required.");
       if (registryConfigured && credential.hash !== registryIssuer) throw new Error("Only the configured registry issuer can deploy a replacement registry.");
       const seed = (await wallet.wallet().getUtxos()).find((u) => Object.keys(u.assets).length === 1 && (u.assets.lovelace ?? BigInt(0)) >= BigInt(10000000));
-      if (!seed) throw new Error("Provide an ADA-only UTxO with at least 10 tADA for registry initialization.");
+      if (!seed) throw new Error(`Provide an ADA-only UTxO with at least 10 ${adaUnit} for registry initialization.`);
       const blueprint = await registryBlueprint();
       const name = tools.fromText("CSWAP_REGISTRY");
       const identity = { type: "PlutusV3" as const, script: tools.applyParamsToScript(blueprint.identity, [new tools.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), name]) };
       const token = tools.mintingPolicyToId(identity) + name;
       const script = registryScript(tools, blueprint.registry, token, credential.hash);
-      const registryAddress = tools.validatorToAddress("Preprod", script);
+      const registryAddress = tools.validatorToAddress(lucidNetwork, script);
       const tx = await wallet.newTx().collectFrom([seed]).mintAssets({ [token]: BigInt(1) }, tools.Data.to(new tools.Constr(0, []))).attach.MintingPolicy(identity)
         .pay.ToContract(registryAddress, { kind: "inline", value: registryDatum(tools, BigInt(0), []) }, { lovelace: BigInt(5000000), [token]: BigInt(1) }).addSigner(address).complete();
       await assertWalletSession(wallet, address);
@@ -207,7 +208,7 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
       const current = await readRegistry(wallet);
       const blueprint = await registryBlueprint();
       const script = registryRequestScript(tools, blueprint.request ?? "", current);
-      const requestAddress = tools.validatorToAddress("Preprod", script);
+      const requestAddress = tools.validatorToAddress(lucidNetwork, script);
       const tx = await wallet.newTx().pay.ToContract(requestAddress, { kind: "inline", value: registryRequestDatum(tools, address, credential.hash, units) }, { lovelace: REGISTRY_REQUEST_DEPOSIT }).addSigner(address).complete();
       await assertWalletSession(wallet, address);
       const hash = await (await tx.sign.withWallet().complete()).submit();
@@ -283,7 +284,7 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
     <PlatformHeader />
     <main id="main-content" tabIndex={-1} className="page-main">
       <section className="hero">
-        <div><span className="eyebrow">On-chain asset registry · Preprod</span><h1>{audience === "owner" ? "Asset support requests" : "Asset approvals"}</h1><p>{audience === "owner" ? "Request review for an original RWA asset, track your pending requests, or cancel one you submitted." : "Review support requests and manage the registry as the configured Team issuer."}</p></div>
+        <div><span className="eyebrow">On-chain asset registry · {lucidNetwork}</span><h1>{audience === "owner" ? "Asset support requests" : "Asset approvals"}</h1><p>{audience === "owner" ? "Request review for an original RWA asset, track your pending requests, or cancel one you submitted." : "Review support requests and manage the registry as the configured Team issuer."}</p></div>
       </section>
 
       <section className="registry-control-status">
@@ -310,13 +311,13 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
         {audience === "operator" && deployment && <div className="calculation-card registry-deployment-result"><strong>{pending ? "Deployment submitted — wait for confirmation" : "Replacement registry ready to configure"}</strong><p>After confirmation, update the two public values below, then restart or rebuild the app before submitting requests.</p><pre>{"NEXT_PUBLIC_ASSET_REGISTRY_TOKEN=" + deployment.token + "\nNEXT_PUBLIC_ASSET_REGISTRY_ISSUER=" + deployment.issuer}</pre><p>Registry address: <code>{deployment.address}</code></p></div>}
         {message && <p role="status" className="form-message success-message">{message}</p>}
         {state && error && <p role="alert" className="form-message error-message">{error}</p>}
-        {txHash && <p className="registry-transaction"><a href={"https://preprod.cexplorer.io/tx/" + txHash} target="_blank" rel="noreferrer">View transaction ↗</a>{pending && <button type="button" disabled={busy} onClick={() => void checkConfirmation()}>Check confirmation</button>}</p>}
+        {txHash && <p className="registry-transaction"><a href={`${cexplorer}/tx/` + txHash} target="_blank" rel="noreferrer">View transaction ↗</a>{pending && <button type="button" disabled={busy} onClick={() => void checkConfirmation()}>Check confirmation</button>}</p>}
       </section>
 
       <div className={audience === "owner" ? "registry-control-workflow" : "registry-control-workflow registry-operator-workflow"}>
         {audience === "owner" && <section id="request-asset-admission" className="registry-control-card registry-control-request">
           <div className="registry-control-card-head"><span>1</span><div><span className="section-kicker">For asset owners</span><h2>Request support</h2></div></div>
-          <p>Select original RWA assets in this wallet for Team review. The 3 tADA deposit returns when you cancel or the Team decides; transaction fees still apply. Approval alone does not enable Instant Sell: the Team must also post an on-chain price and the pool needs available reserves.</p>
+          <p>Select original RWA assets in this wallet for Team review. The 3 {adaUnit} deposit returns when you cancel or the Team decides; transaction fees still apply. Approval alone does not enable Instant Sell: the Team must also post an on-chain price and the pool needs available reserves.</p>
           {!state && <p className="registry-action-blocked">Requests unlock once the registry status above is active.</p>}
           {state && walletStatus !== "connected" && <div className="registry-request-connect"><p>Connect a Cardano wallet to create a request. No issuer access is required.</p><button className="primary-button" type="button" onClick={() => void connect()} disabled={walletStatus === "connecting"}>{walletStatus === "connecting" ? "Connecting…" : "Connect wallet"}</button></div>}
           {state && walletStatus === "connected" && <form onSubmit={(event) => { event.preventDefault(); void submitRequest(); }}>
@@ -331,7 +332,7 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
               })}</ul>}
             </fieldset>
             <p className="registry-picker-selection">{selectedRequestUnits.length ? selectedRequestUnits.length + " asset" + (selectedRequestUnits.length === 1 ? "" : "s") + " selected for review." : "Choose at least one asset to request shared-pool support."}</p>
-            <button className="primary-button" type="submit" disabled={busy || pending || reading || walletRwaStatus !== "ready" || selectedRequestUnits.length === 0}>{pending ? "Request submitted…" : "Request shared-pool support · 3 tADA"}</button>
+            <button className="primary-button" type="submit" disabled={busy || pending || reading || walletRwaStatus !== "ready" || selectedRequestUnits.length === 0}>{pending ? "Request submitted…" : `Request shared-pool support · 3 ${adaUnit}`}</button>
           </form>}
         </section>}
 

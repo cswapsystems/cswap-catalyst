@@ -1,5 +1,6 @@
+import { chain, lucidNetwork, networkId } from "./cardano-network.ts";
 import type { LucidEvolution, Script, UTxO } from "@lucid-evolution/lucid";
-import deployment from "../../marketplace-deployment.preprod.json" with { type: "json" };
+import { marketplaceRegistryIssuer, marketplaceRegistryToken, marketplaceDeployment } from "./protocol/marketplace-deployment.ts";
 
 type Tools = typeof import("@lucid-evolution/lucid");
 export type RegistryState = { utxo: UTxO; version: bigint; entries: string[]; script: Script; address: string; issuer: string; token: string };
@@ -7,10 +8,8 @@ export type RegistryRequest = { id: string; utxo: UTxO; requester: string; reque
 export type RegistryRequestState = { address: string; script: Script; requests: RegistryRequest[] };
 export const MAX_REGISTRY_ENTRIES = 50;
 export const REGISTRY_REQUEST_DEPOSIT = BigInt(3_000_000);
-// Environment overrides keep emulator/test deployments possible; the fallback
-// is the authenticated identity recorded in marketplace-deployment.preprod.json.
-export const registryToken = process.env.NEXT_PUBLIC_ASSET_REGISTRY_TOKEN || deployment.registry.token;
-export const registryIssuer = process.env.NEXT_PUBLIC_ASSET_REGISTRY_ISSUER || deployment.registry.issuer;
+export const registryToken = marketplaceRegistryToken;
+export const registryIssuer = marketplaceRegistryIssuer;
 export const registryConfigured = Boolean(registryToken && registryIssuer);
 
 export function normalizeUnit(value: string): string {
@@ -20,7 +19,7 @@ export function normalizeUnit(value: string): string {
 }
 
 export function checkRegistryNetwork() {
-  if (process.env.NEXT_PUBLIC_CARDANO_NETWORK !== "preprod") throw new Error("The asset registry currently requires NEXT_PUBLIC_CARDANO_NETWORK=preprod.");
+  if (marketplaceDeployment.network !== chain) throw new Error("Registry deployment network mismatch.");
 }
 
 export async function registryBlueprint(): Promise<{ registry: string; identity: string; request?: string }> {
@@ -45,6 +44,7 @@ function asConstr(value: unknown, label: string): DataConstr {
 
 export function addressData(tools: Tools, value: string) {
   const details = tools.getAddressDetails(value);
+  if (details.networkId !== networkId) throw new Error("Address network mismatch.");
   if (!details?.paymentCredential) throw new Error("Address has no supported payment credential.");
   const credential = (item: { type: "Key" | "Script"; hash: string }) => item.type === "Key" ? { PubKeyCredential: [item.hash] } : { ScriptCredential: [item.hash] };
   return tools.Data.from(tools.Data.to({
@@ -62,10 +62,10 @@ export function addressFromData(tools: Tools, value: unknown): string {
     return { type: item.index === 0 ? "Key" as const : "Script" as const, hash: item.fields[0] };
   };
   const payment = credential(root.fields[0], "payment credential");
-  if (root.fields[1] === null) return tools.credentialToAddress("Preprod", payment);
+  if (root.fields[1] === null) return tools.credentialToAddress(lucidNetwork, payment);
   const stake = asConstr(root.fields[1], "staking credential");
   if (stake.index !== 0 || stake.fields.length !== 1) throw new Error("Invalid staking credential.");
-  return tools.credentialToAddress("Preprod", payment, credential(asConstr(stake.fields[0], "staking hash").fields[0], "staking hash credential"));
+  return tools.credentialToAddress(lucidNetwork, payment, credential(asConstr(stake.fields[0], "staking hash").fields[0], "staking hash credential"));
 }
 
 export function registryDatum(tools: Tools, version: bigint, entries: string[]) {
@@ -122,7 +122,7 @@ export async function registryReader(): Promise<LucidEvolution> {
   checkRegistryNetwork();
   const [tools, { createBrowserChainProvider }] = await Promise.all([import("@lucid-evolution/lucid"), import("./browser-chain-provider")]);
   // Validated provider: protocol-parameter/provider failures surface actionable errors (R09).
-  return tools.Lucid(createBrowserChainProvider(tools), "Preprod");
+  return tools.Lucid(createBrowserChainProvider(tools), lucidNetwork);
 }
 
 export async function readRegistry(lucid?: LucidEvolution): Promise<RegistryState> {
@@ -131,10 +131,10 @@ export async function readRegistry(lucid?: LucidEvolution): Promise<RegistryStat
   const tools = await import("@lucid-evolution/lucid");
   const blueprint = await registryBlueprint();
   const script = registryScript(tools, blueprint.registry, registryToken, registryIssuer);
-  const address = tools.validatorToAddress("Preprod", script);
+  const address = tools.validatorToAddress(lucidNetwork, script);
   const provider = lucid ?? await registryReader();
   const utxo = await provider.utxoByUnit(registryToken);
-  if (!utxo) throw new Error("The configured registry identity token was not found on Preprod.");
+  if (!utxo) throw new Error(`The configured registry identity token was not found on ${lucidNetwork}.`);
   if (utxo.address !== address) throw new Error("The configured registry identity token is at " + utxo.address + ", but the current request-enabled registry validator expects " + address + ". This is an older registry deployment; deploy a replacement registry and update the public registry token.");
   if (utxo.assets[registryToken] !== BigInt(1) || !utxo.datum) throw new Error("The registry identity output is missing its required token or inline datum.");
   return { ...decodeRegistryDatum(tools, utxo.datum), utxo, address, script, token: registryToken, issuer: registryIssuer };
@@ -146,7 +146,7 @@ export async function readRegistryRequests(lucid: LucidEvolution, registry: Regi
   const tools = await import("@lucid-evolution/lucid");
   const blueprint = await registryBlueprint();
   const script = registryRequestScript(tools, blueprint.request ?? "", registry);
-  const address = tools.validatorToAddress("Preprod", script);
+  const address = tools.validatorToAddress(lucidNetwork, script);
   const requests: RegistryRequest[] = [];
   for (const utxo of await lucid.utxosAt(address)) {
     if (!utxo.datum || utxo.assets.lovelace < BigInt(2_000_000) || Object.keys(utxo.assets).some((unit) => unit !== "lovelace" && utxo.assets[unit] !== BigInt(0))) continue;

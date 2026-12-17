@@ -1,4 +1,5 @@
 "use client";
+import { adaUnit, lucidNetwork } from "@/lib/cardano-network";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { readSharedPool, assertFreshPool } from "@/lib/protocol/shared-pool-client";
@@ -39,7 +40,7 @@ export default function PriceBookPanel() {
   const transaction = useMarketTransaction(refresh, "pool pricing or inventory update");
   const blocked = loading || transaction.busy || Boolean(transaction.hash);
   const adaQuote = !pool?.quote.policyId;
-  const quoteLabel = adaQuote ? "tADA" : `${walletAssetName(pool?.quote.assetName ?? "")} base units`;
+  const quoteLabel = adaQuote ? `${adaUnit}` : `${walletAssetName(pool?.quote.assetName ?? "")} base units`;
   const quoteAmount = (value: bigint) => `${displayQuoteAmount(value, adaQuote)} ${quoteLabel}`;
   function stage() {
     try {
@@ -75,7 +76,7 @@ export default function PriceBookPanel() {
     {!lucid && <button type="button" onClick={() => void connect()}>Connect wallet</button>}
     {error && <p role="alert">{error}</p>}
     {pool && <>
-      <div className="price-quote-card"><div><span className="section-kicker">Settlement asset · fixed for this pool</span><strong>{adaQuote ? "tADA (Preprod ADA)" : walletAssetName(pool.quote.assetName)}</strong><code>{marketUnit(pool.quote)}</code></div><p>Every seller payout, inventory ask and reserve in this pool uses this quote asset. It is set when the pool is created and cannot be changed by editing a price. {adaQuote ? "Enter prices in ADA; the app converts them exactly to lovelace." : "Enter integer native-token base units; display decimals are not configured for this asset."}</p></div>
+      <div className="price-quote-card"><div><span className="section-kicker">Settlement asset · fixed for this pool</span><strong>{adaQuote ? `${adaUnit} (${lucidNetwork} ADA)` : walletAssetName(pool.quote.assetName)}</strong><code>{marketUnit(pool.quote)}</code></div><p>Every seller payout, inventory ask and reserve in this pool uses this quote asset. It is set when the pool is created and cannot be changed by editing a price. {adaQuote ? "Enter prices in ADA; the app converts them exactly to lovelace." : "Enter integer native-token base units; display decimals are not configured for this asset."}</p></div>
       {registryError && <p role="alert">Approved-asset registry unavailable: {registryError}. New price entries are disabled until it can be read.</p>}
       {pool.closing && <p role="status">Closing: price updates and new acquisitions disabled.</p>}
       {dirty && <p role="status">Draft only — these prices are not live until the on-chain update confirms. Live pool snapshot: <code>{pool.utxo.txHash}#{pool.utxo.outputIndex}</code>.</p>}

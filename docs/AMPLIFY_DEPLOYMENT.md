@@ -2,9 +2,9 @@
 
 ## Current target and verification boundary
 
-The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The owner also confirmed a different AWS account is now in use. The active account, CLI profile, region, branch mapping, automatic-build settings and runtime IAM role have not been verified in that account.
+The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The app was found in AWS account `515048575435`, region `us-west-1`, using CLI profile `cswap-catalyst`. Its `preprod` branch has automatic builds enabled; its `mainnet` branch does not. Check current settings before each deployment.
 
-Older instructions naming account `515048575435`, profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
+Older instructions naming profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
 
 The repository pins Next.js 15.5.25. `next.config.ts` enables asynchronous WebAssembly for Lucid, and `amplify.yml` builds the `.next` SSR artifact. Confirm the target app is configured for Next.js SSR; do not infer its live settings from this repository.
 
@@ -12,8 +12,13 @@ The repository pins Next.js 15.5.25. `next.config.ts` enables asynchronous WebAs
 
 The canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) lists
 the hosted values, their visibility, and secret-handling rules. For Preprod,
-configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod` and the appropriate server-side
-`BLOCKFROST_PROJECT_ID` / `BLOCKFROST_IPFS_PROJECT_ID` values.
+configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
+`BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
+and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The separate
+`BLOCKFROST_IPFS_PROJECT_ID` remains necessary while hosted mint uploads use
+the existing IPFS service. Set the URL and key together on the `preprod`
+branch, preserving its other environment variables. Never place the key in
+the URL or a `NEXT_PUBLIC_` variable.
 
 Marketplace Instant Sell prices are stored in the on-chain shared pool. The separate S3 operator price book has been removed; no `PRICE_BOOK_BUCKET` or `PRICE_BOOK_KEY` is needed.
 
@@ -42,9 +47,7 @@ The application includes Preprod-only identities and wallet guards. Mainnet requ
 
 ### Separate mainnet branch
 
-The remote `mainnet` branch previously pointed to an obsolete September 2026
-snapshot. New mainnet preparation starts from the current `main` source, not
-from that older code. Amplify must connect `preprod` to the Preprod website and
+Amplify must connect `preprod` to the Preprod website and
 `mainnet` to a **separate** mainnet website/branch. Do not repoint the existing
 Preprod app or domain at `mainnet`. The `main` branch may continue to build for
 Preprod, but it is not the mainnet publication branch.
@@ -58,17 +61,28 @@ application; app-level variables can otherwise be inherited by both branches.
 The project ID must never be prefixed `NEXT_PUBLIC_`.
 
 For now, `npm run build:mainnet` intentionally fails even with the network set.
-There are no reviewed mainnet Marketplace/DEX manifests, and wallet, signing,
-registry, vault, explorer and transaction code still contains Preprod-only
-paths. That failure prevents a mainnet branch push from publishing the current
-testnet identities. Do not remove it until the following are complete:
+The app uses the selected network for wallet checks, signing, recovery,
+explorers and provider routing. Only Preprod has reviewed deployment records
+in `src/lib/deployments.ts`. Mainnet has no fallback. Keep both the build gate
+and the separate manifest check in place until release review.
+
+Configure `BLOCKFROST_API_URL` and `BLOCKFROST_PROJECT_ID` together on each
+branch. Use the credential-free URL
+`https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0` for Mainnet.
+The proxy accepts network-matched Demeter and Blockfrost endpoints only.
+Amplify runs the existing tests with Preprod defaults. An isolated Mainnet
+test file checks provider routing, wallet access and recovery without keys.
+
+Before enabling publication, complete the following steps.
 
 1. Audit and approve the intended contracts and economic/authority model.
 2. Deploy fresh mainnet Marketplace and DEX identities using protected mainnet
    signing keys; record and independently verify their manifests and reference
    UTxOs. Never copy Preprod token IDs or addresses into mainnet config.
-3. Make every browser and server chain path use the same explicit network;
-   reject mismatched wallet network IDs and addresses before build and sign.
+3. Register the verified manifest pair in `src/lib/deployments.ts`. Verify
+   the off-chain indexer, watched addresses, quote asset and operator roles
+   against those identities. Update the missing-manifest test to check the
+   approved identities and retain rejection tests for mismatched networks.
 4. Add mainnet-specific unit, browser, on-chain and deployment-verification
    acceptance tests, including real extension and account-switch checks.
 5. Verify the Amplify account, branch mapping, branch overrides, build logs,

@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -58,7 +59,7 @@ async function loadFractionIndex(lucid: import("@lucid-evolution/lucid").LucidEv
   const blueprint = await response.json() as { vaultCompiledCode?: string; error?: string };
   if (!response.ok || !blueprint.vaultCompiledCode) throw new Error(blueprint.error ?? "Fractionalization validator unavailable.");
   const tools = await import("@lucid-evolution/lucid");
-  const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "mainnet" ? "Mainnet" as const : "Preprod" as const;
+  const network = lucidNetwork;
   const vaultAddress = tools.validatorToAddress(network, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
   const index = new Map<string, FractionInfo>();
   for (const utxo of await lucid.utxosAt(vaultAddress)) {

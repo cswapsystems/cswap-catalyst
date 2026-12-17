@@ -1,3 +1,4 @@
+import { lucidNetwork } from "./cardano-network.ts";
 import type { LucidEvolution, UTxO } from "@lucid-evolution/lucid";
 import { addressData, asAsset, asConstr, assetUnit, decodePool, isAuthenticatedPool, displayName, loadDex, type Tools } from "./protocol/dex-client";
 import { decodeMarketListing, marketUnit } from "./marketplace";
@@ -32,7 +33,7 @@ export async function loadPortfolio(lucid: LucidEvolution, owner: string): Promi
       const response = await fetch("/api/fractionalize-blueprint", { cache: "no-store" });
       const blueprint = await response.json();
       if (!response.ok || !blueprint.vaultCompiledCode) throw new Error("Vault deployment unavailable.");
-      const address = tools.validatorToAddress("Preprod", { type: "PlutusV3", script: blueprint.vaultCompiledCode });
+      const address = tools.validatorToAddress(lucidNetwork, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
       return scan("Vaults", await lucid.utxosAt(address), tools, (utxo, fields) => {
         if (fields.length !== 8 || typeof fields[6] !== "bigint" || typeof fields[2] !== "string" || typeof fields[3] !== "string" || typeof fields[4] !== "string" || typeof fields[5] !== "string") return null;
         const unit = fields[2] + fields[3], fraction = fields[4] + fields[5];
@@ -45,7 +46,7 @@ export async function loadPortfolio(lucid: LucidEvolution, owner: string): Promi
     } },
     { name: "Marketplace escrow", read: async () => {
       const script = await reviewedOrderbook(tools);
-      const result = scanOutputs(await lucid.utxosAt(tools.validatorToAddress("Preprod", script)), (utxo): Position | null => {
+      const result = scanOutputs(await lucid.utxosAt(tools.validatorToAddress(lucidNetwork, script)), (utxo): Position | null => {
         if (!utxo.datum) return null;
         const listing = decodeMarketListing(tools, utxo);
         if (listing.sellerKey !== key.hash || listing.settlement.kind === "pool") return null;

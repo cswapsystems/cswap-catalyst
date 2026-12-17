@@ -1,6 +1,7 @@
+import { adaUnit, chain, lucidNetwork, networkId } from "../cardano-network.ts";
 export type Tools = typeof import("@lucid-evolution/lucid");
 export type AssetClass = { policyId: string; assetName: string };
-export type Deployment = { network: "preprod"; admin: string; factoryToken: string; factoryAddress: string; ammAddress: string; lpPolicyId: string; poolPolicyId: string; bootstrapOfferAddress?: string; transaction: string };
+export type Deployment = { network: "preprod" | "mainnet"; admin: string; factoryToken: string; factoryAddress: string; ammAddress: string; lpPolicyId: string; poolPolicyId: string; bootstrapOfferAddress?: string; transaction: string };
 export type Scripts = { factoryState?: import("@lucid-evolution/lucid").Script; amm: import("@lucid-evolution/lucid").Script; lp: import("@lucid-evolution/lucid").Script; poolFactory: import("@lucid-evolution/lucid").Script };
 export type Pool = { id: string; utxo: import("@lucid-evolution/lucid").UTxO; raw: import("@lucid-evolution/lucid").Constr<import("@lucid-evolution/lucid").Data>; poolNft: AssetClass; assetA: AssetClass; assetB: AssetClass; lpToken: AssetClass; feeN: bigint; feeD: bigint; reserveA: bigint; reserveB: bigint; liquidity: bigint; poolLovelace: bigint };
 export type Action = "create" | "swap-a" | "swap-b" | "add" | "remove" | "destroy";
@@ -25,6 +26,7 @@ export function parseIntegerAmount(value: string, label: string) {
 }
 export function addressData(tools: Tools, address: string) {
   const details = tools.getAddressDetails(address);
+  if (details.networkId !== networkId) throw new Error("Address network mismatch.");
   if (!details.paymentCredential) throw new Error("Address has no payment credential.");
   const credential = (item: { type: "Key" | "Script"; hash: string }) => item.type === "Key" ? { PubKeyCredential: [item.hash] } : { ScriptCredential: [item.hash] };
   return tools.Data.from(tools.Data.to({ addressCredential: credential(details.paymentCredential), addressStakingCredential: details.stakeCredential ? { StakingHash: [credential(details.stakeCredential)] } : null } as never, tools.AddressSchema as never));
@@ -61,7 +63,7 @@ export function reservePayout(pool: Pool) {
   return pool.assetA.policyId ? { lovelace: pool.poolLovelace, [assetUnit(pool.assetA)]: pool.reserveA, [assetUnit(pool.assetB)]: pool.reserveB } : { lovelace: pool.reserveA, [assetUnit(pool.assetB)]: pool.reserveB };
 }
 export function displayName(asset: AssetClass) {
-  if (!asset.policyId) return "tADA";
+  if (!asset.policyId) return adaUnit;
   try { const pairs = asset.assetName.match(/.{2}/g) ?? []; return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(pairs, (byte) => Number.parseInt(byte, 16))) || "Fraction token"; }
   catch { return "Fraction token"; }
 }
@@ -87,19 +89,20 @@ export async function loadDex(tools: Tools) {
   const body = await response.json() as { validators?: Record<string, string>; deployment?: Deployment; error?: string };
   if (!response.ok || !body.validators || !body.deployment) throw new Error(body.error ?? "DEX deployment is unavailable.");
   const deployment = body.deployment;
+  if (deployment.network !== chain) throw new Error("DEX deployment network mismatch.");
   const factoryToken = parseUnit(deployment.factoryToken);
   const amm = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["amm_pool.amm_pool.spend"], [assetData(tools, factoryToken)]) };
   const lp = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["lp_policy.lp_policy.mint"], [assetData(tools, factoryToken), addressData(tools, deployment.ammAddress)]) };
   const poolFactory = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["pool_factory.pool_factory.mint"], [assetData(tools, factoryToken), addressData(tools, deployment.ammAddress), deployment.lpPolicyId]) };
-  if (tools.validatorToAddress("Preprod", amm) !== deployment.ammAddress || tools.mintingPolicyToId(lp) !== deployment.lpPolicyId || tools.mintingPolicyToId(poolFactory) !== deployment.poolPolicyId) throw new Error("The AMM deployment record does not match the current DEX contracts.");
+  if (tools.validatorToAddress(lucidNetwork, amm) !== deployment.ammAddress || tools.mintingPolicyToId(lp) !== deployment.lpPolicyId || tools.mintingPolicyToId(poolFactory) !== deployment.poolPolicyId) throw new Error("The AMM deployment record does not match the current DEX contracts.");
   const offerCode = body.validators["bootstrap_offer.bootstrap_offer.spend"];
   const factoryCode = body.validators["factory_state.factory_state.spend"];
   let factoryState: import("@lucid-evolution/lucid").Script | undefined;
   if (offerCode && factoryCode) {
     const offer = { type: "PlutusV3" as const, script: offerCode };
-    const offerAddress = tools.validatorToAddress("Preprod", offer);
+    const offerAddress = tools.validatorToAddress(lucidNetwork, offer);
     const candidate = { type: "PlutusV3" as const, script: tools.applyParamsToScript(factoryCode, [deployment.admin, addressData(tools, offerAddress) as import("@lucid-evolution/lucid").Data]) };
-    if (deployment.bootstrapOfferAddress === offerAddress && tools.validatorToAddress("Preprod", candidate) === deployment.factoryAddress) factoryState = candidate;
+    if (deployment.bootstrapOfferAddress === offerAddress && tools.validatorToAddress(lucidNetwork, candidate) === deployment.factoryAddress) factoryState = candidate;
   }
   return { deployment, scripts: { factoryState, amm, lp, poolFactory } satisfies Scripts, canCreatePool: Boolean(factoryState) };
 }

@@ -1,4 +1,5 @@
 "use client";
+import { cexplorer, lucidNetwork } from "@/lib/cardano-network";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -7,7 +8,7 @@ import { readRegistry, registryConfigured } from "@/lib/asset-registry";
 import { rememberAssetName } from "@/lib/asset-display-name";
 
 type JsonRecord = Record<string, unknown>;
-type AssetDetails = { asset: string; policy_id: string; asset_name: string; fingerprint?: string; quantity?: string; initial_mint_tx_hash?: string; mint_or_burn_count?: number; onchain_metadata?: unknown; onchain_metadata_standard?: string };
+type AssetDetails = { asset: string; policy_id: string; asset_name: string; fingerprint?: string; quantity?: string; initial_mint_tx_hash?: string; mint_or_burn_count?: number; metadata?: unknown; onchain_metadata?: unknown; onchain_metadata_standard?: string };
 type TransactionDetails = { block_time?: number; block?: string; fees?: string };
 type AssociatedFile = { name: string; mediaType?: string; src: string };
 type AssetMetadata = JsonRecord & { name?: unknown; image?: unknown; mediaType?: unknown; description?: unknown; files?: unknown };
@@ -58,8 +59,8 @@ function metadataFiles(metadata: AssetMetadata | null): AssociatedFile[] {
 }
 function formatQuantity(quantity: string | undefined): string { if (!quantity) return "—"; const number = Number(quantity); return Number.isFinite(number) ? new Intl.NumberFormat("en-US").format(number) : quantity; }
 function formatDate(timestamp: number | undefined): string { return timestamp ? new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(timestamp * 1_000) : "—"; }
-function explorerUrl(assetId: string): string { const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "preprod" ? "preprod" : "mainnet"; return `https://${network === "preprod" ? "preprod." : ""}cexplorer.io/asset/${assetId}`; }
-function transactionUrl(hash: string): string { const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "preprod" ? "preprod" : "mainnet"; return `https://${network === "preprod" ? "preprod." : ""}cexplorer.io/tx/${hash}`; }
+function explorerUrl(assetId: string): string { return `${cexplorer}/asset/${assetId}`; }
+function transactionUrl(hash: string): string { return `${cexplorer}/tx/${hash}`; }
 async function readJson(response: Response): Promise<unknown> { return response.json().catch(() => null); }
 
 async function loadAsset(assetId: string): Promise<BrowserState> {
@@ -70,8 +71,6 @@ async function loadAsset(assetId: string): Promise<BrowserState> {
     throw new Error(message);
   }
   const details = assetPayload as unknown as AssetDetails;
-  const metadataResponse = await fetch(`/api/blockfrost/assets/${assetId}/metadata`, { cache: "no-store" });
-  const metadataPayload = metadataResponse.ok ? await readJson(metadataResponse) : null;
   let transaction: TransactionDetails | null = null;
   let transactionMetadata: unknown = null;
   if (details.initial_mint_tx_hash) {
@@ -87,7 +86,7 @@ async function loadAsset(assetId: string): Promise<BrowserState> {
     try { registration = (await readRegistry()).entries.includes(assetId) ? "CSWAP registered" : "Not registered with CSWAP"; }
     catch { registration = "Registry verification unavailable"; }
   }
-  const metadata = findMetadata([transactionMetadata, metadataPayload, details.onchain_metadata], details.policy_id, details.asset_name);
+  const metadata = findMetadata([transactionMetadata, details.metadata, details.onchain_metadata], details.policy_id, details.asset_name);
   rememberAssetName(assetId, metadata);
   return { registration, details, metadata, transaction };
 }
@@ -121,7 +120,7 @@ export default function AssetBrowser({ initialAssetId }: { initialAssetId: strin
   const imageUrl = gatewayUrl(asText(state?.metadata?.image));
   const metadataJson = state?.metadata ? JSON.stringify(state.metadata, null, 2) : "";
 
-  return <section className="asset-browser"><div className="asset-browser-head"><div><span className="section-kicker">CIP-25 asset lookup</span><h2>See the record behind a token</h2><Link href="/asset-registry">Browse approved assets ↗</Link><p className="directory-intro">Paste a Cardano asset ID to inspect its current supply, mint history, on-chain metadata, and the files pinned when it was created.</p></div><span className="network-badge"><i /> {process.env.NEXT_PUBLIC_CARDANO_NETWORK === "preprod" ? "Preprod" : "Mainnet"}</span></div>
+  return <section className="asset-browser"><div className="asset-browser-head"><div><span className="section-kicker">CIP-25 asset lookup</span><h2>See the record behind a token</h2><Link href="/asset-registry">Browse approved assets ↗</Link><p className="directory-intro">Paste a Cardano asset ID to inspect its current supply, mint history, on-chain metadata, and the files pinned when it was created.</p></div><span className="network-badge"><i /> {lucidNetwork}</span></div>
     <form className="asset-search" onSubmit={submit}><label className="field"><span className="field-label">Asset ID</span><input value={assetId} onChange={(event) => setAssetId(event.target.value)} placeholder="Policy ID + asset name in hex" spellCheck={false} autoCapitalize="none" /></label><button className="primary-button" type="submit" disabled={status === "loading"}>{status === "loading" ? "Looking up…" : "Inspect asset"} <span className="button-arrow">↗</span></button></form>
     {error && <p className="form-message error-message" role="alert">{error}</p>}
     {status === "idle" && <div className="asset-empty"><span className="asset-empty-mark">◇</span><strong>Start with a minted asset ID</strong><p>The ID is the 56-character policy ID followed by the token name encoded as hex. Minted assets from this workspace keep their image, proof, and metadata links in the CIP-25 record.</p></div>}

@@ -1,5 +1,6 @@
+import { lucidNetwork } from "./cardano-network.ts";
 type Tools = typeof import("@lucid-evolution/lucid");
-export function decodeCardanoAddress(raw: unknown, tools: Pick<Tools, "credentialToAddress">, network: "Preprod" | "Mainnet" = "Preprod"): string {
+export function decodeCardanoAddress(raw: unknown, tools: Pick<Tools, "credentialToAddress">, network: "Preprod" | "Mainnet" = lucidNetwork): string {
   const constr = (value: unknown) => {
     if (!value || typeof value !== "object" || !("index" in value) || !("fields" in value) || !Array.isArray(value.fields)) throw new Error("Malformed address datum.");
     return value as { index: number; fields: unknown[] };

@@ -1,3 +1,4 @@
+import { chain } from "./cardano-network.ts";
 import { createHmac, randomBytes, createHash, timingSafeEqual } from "node:crypto";
 
 export const WALLET_MEMORY_COOKIE = "cswap_wallet_memory";
@@ -7,7 +8,7 @@ export const WALLET_MEMORY_LIMIT = 8;
 export type RememberedWallet = { key: string; name: string; address: string; lastSeenAt: string };
 
 export function walletMemoryNetwork(): "preprod" | "mainnet" {
-  return process.env.NEXT_PUBLIC_CARDANO_NETWORK === "mainnet" ? "mainnet" : "preprod";
+  return chain;
 }
 
 export function walletMemoryInput(value: unknown, network: "preprod" | "mainnet") {

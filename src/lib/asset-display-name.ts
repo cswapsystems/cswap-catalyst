@@ -1,4 +1,5 @@
-const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "mainnet" ? "mainnet" : "preprod";
+import { chain } from "./cardano-network.ts";
+const network = chain;
 const prefix = `cswap.asset-name.${network}.v1.`;
 
 export function metadataDisplayName(value: unknown): string {

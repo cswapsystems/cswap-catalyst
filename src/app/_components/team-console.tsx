@@ -1,4 +1,5 @@
 "use client";
+import { adaUnit } from "@/lib/cardano-network";
 
 import WorkflowLinks from "./workflow-links";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -38,7 +39,7 @@ export default function TeamConsole() {
   const available = useMemo(() => health ? health.cash - health.minimum : BigInt(0), [health]);
   const status = !address ? "Wallet not connected" : loading ? "Checking pool…" : health?.closing ? "Pool closing" : health?.paused ? "Pool paused" : health ? "Pool live" : "Pool unavailable";
 
-  const amount = (value: bigint) => health?.quote.policyId ? `${value} quote base units` : `${formatAda(value)} tADA`;
+  const amount = (value: bigint) => health?.quote.policyId ? `${value} quote base units` : `${formatAda(value)} ${adaUnit}`;
   return <div className="platform-shell">
     <PlatformHeader />
     <main id="main-content" tabIndex={-1} className="page-main">

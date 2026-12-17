@@ -1,3 +1,4 @@
+import { lucidNetwork, networkId } from "./cardano-network.ts";
 import type { Assets, Data, LucidEvolution, Script, UTxO } from "@lucid-evolution/lucid";
 type Tools = typeof import("@lucid-evolution/lucid");
 type Node = import("@lucid-evolution/lucid").Constr<Data>;
@@ -25,7 +26,7 @@ export function marketAsset(value: unknown): MarketAsset {
 export const marketAssetData = (tools: Tools, asset: MarketAsset) => new tools.Constr(0, [asset.policyId, asset.assetName]);
 export function marketAddressData(tools: Tools, address: string): Data {
   const details = tools.getAddressDetails(address);
-  if (!details.paymentCredential || details.networkId !== 0) throw new Error("A Preprod payment address is required.");
+  if (!details.paymentCredential || details.networkId !== networkId) throw new Error(`A ${lucidNetwork} payment address is required.`);
   const cred = (value: NonNullable<typeof details.paymentCredential>) => value.type === "Key" ? { PubKeyCredential: [value.hash] } : { ScriptCredential: [value.hash] };
   return tools.Data.from(tools.Data.to({ addressCredential: cred(details.paymentCredential), addressStakingCredential: details.stakeCredential ? { StakingHash: [cred(details.stakeCredential)] } : null } as never, tools.AddressSchema as never));
 }
@@ -37,7 +38,7 @@ function marketAddress(tools: Tools, raw: unknown): string {
   };
   const option = fields[1] as Node;
   const stake = option?.index === 1 ? (node(option, 0, 1), undefined) : credential(node(node(option, 1).fields[0], 1).fields[0]);
-  return tools.credentialToAddress("Preprod", credential(fields[0]), stake);
+  return tools.credentialToAddress(lucidNetwork, credential(fields[0]), stake);
 }
 export function decodeSettlement(value: unknown): Settlement {
   const raw = value as Node;
@@ -127,7 +128,7 @@ export function lpWithdrawal(pool: SharedPool, burned: bigint) {
   return { amount: burned * (pool.cash - pool.minimum) / pool.supply, final: burned === pool.supply };
 }
 function delta(assets: Assets, unit: string, amount: bigint): Assets { const next = { ...assets, [unit]: (assets[unit] || BigInt(0)) + amount }; if (next[unit] < BigInt(0)) throw new Error("Insufficient pool value."); if (next[unit] === BigInt(0)) delete next[unit]; return next; }
-function keyOf(tools: Tools, address: string) { const details = tools.getAddressDetails(address); if (details.networkId !== 0 || details.paymentCredential?.type !== "Key") throw new Error("Connect a Preprod payment-key wallet."); return details.paymentCredential.hash; }
+function keyOf(tools: Tools, address: string) { const details = tools.getAddressDetails(address); if (details.networkId !== networkId || details.paymentCredential?.type !== "Key") throw new Error(`Connect a ${lucidNetwork} payment-key wallet.`); return details.paymentCredential.hash; }
 function bound(listing: MarketListing, pool: SharedPool) {
   const s = listing.settlement;
   if (s.kind !== "pool" || marketUnit(s.poolToken) !== marketUnit(pool.poolToken) || marketUnit(s.inventoryToken) !== marketUnit(pool.inventoryToken) || listing.seller !== pool.utxo.address || listing.sellerKey !== pool.batcher || marketUnit(listing.priceAsset) !== marketUnit(pool.quote)) throw new Error("Inventory listing does not belong to this pool.");

@@ -1,4 +1,5 @@
 "use client";
+import { chain } from "@/lib/cardano-network";
 import { useEffect, useRef, useState } from "react";
 import type { TxBuilder } from "@lucid-evolution/lucid";
 import { assertMarketWallet } from "@/lib/protocol/shared-pool-client";
@@ -48,7 +49,7 @@ export function useMarketTransaction(onConfirmed: () => Promise<void>, operation
       const latest = stored(owner);
       if (latest.kind !== "empty") { setRecovery({ wallet: owner, state: latest }); throw new Error(latest.kind === "pending" ? "A Marketplace transaction is awaiting confirmation. Check it before signing again." : latest.message); }
       const submitted = await (await completed.sign.withWallet().complete()).submit();
-      const record: PendingMarketTransaction = { version: 1, network: "preprod", wallet: owner, operation: operationName, ...(listingId ? { listingId } : {}), hash: submitted, submittedAt: Date.now() };
+      const record: PendingMarketTransaction = { version: 1, network: chain, wallet: owner, operation: operationName, ...(listingId ? { listingId } : {}), hash: submitted, submittedAt: Date.now() };
       setRecovery({ wallet: owner, state: { kind: "pending", transaction: record } });
       try { savePendingMarket(window.localStorage, record); broadcast(); }
       catch { setRecoveryWarning("This submitted hash could not be saved in browser storage. Keep this page open and copy the transaction hash before navigating away."); }

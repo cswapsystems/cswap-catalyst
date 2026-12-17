@@ -1,4 +1,5 @@
 "use client";
+import { cardanoscan } from "@/lib/cardano-network";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { WalletAsset } from "@/lib/wallet-assets";
@@ -112,6 +113,6 @@ export default function PortfolioSale({ asset, onClose, onConfirmed }: { asset: 
     </fieldset></form>
     {confirming && <p className="sale-confirmation-progress" role="status"><span className="sale-confirmation-spinner" aria-hidden="true" />Transaction submitted. Waiting for network confirmation…</p>}
     {message && <p role="status" className="form-message">{message}</p>}
-    {hash && <p><a href={"https://preprod.cardanoscan.io/transaction/" + hash} target="_blank" rel="noreferrer">Inspect submitted transaction</a> · <Link href="/portfolio/orders">Manage listings & requests</Link>{!confirming && <> · <button type="button" className="sale-confirmation-check" onClick={() => void checkConfirmation(hash, true)}>Check confirmation</button></>}</p>}
+    {hash && <p><a href={`${cardanoscan}/transaction/` + hash} target="_blank" rel="noreferrer">Inspect submitted transaction</a> · <Link href="/portfolio/orders">Manage listings & requests</Link>{!confirming && <> · <button type="button" className="sale-confirmation-check" onClick={() => void checkConfirmation(hash, true)}>Check confirmation</button></>}</p>}
   </section></div>;
 }

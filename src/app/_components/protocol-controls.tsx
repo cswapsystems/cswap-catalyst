@@ -1,4 +1,5 @@
 "use client";
+import { cardanoscan } from "@/lib/cardano-network";
 
 import { buildMarketAction } from "@/lib/marketplace";
 import { confirmTransaction } from "@/lib/transaction-confirmation";
@@ -107,7 +108,7 @@ export default function ProtocolControls({ protocol, onConfirmed }: { protocol: 
         <p>{protocol === "shared" ? "Pause blocks trading and deposits; cash-only withdrawals, top-ups and price updates remain available. Direct listings are separate. The contract enforces the reserve floor; there are no quantity caps, so review exposure before signing acquisitions." : "Pausing the factory prevents creation and normal AMM transitions, including liquidity changes. Review pending activity before pausing."}</p>
         <button type="submit" className="primary-button">{busy ? "Working…" : "Sign configuration update"}</button>
       </fieldset></form>{!authorized && <p className="registry-action-blocked">Only the administrator shown above can sign changes.</p>}</>}
-    {hash && <p role="status">{confirmed ? "Confirmed" : "Submitted; awaiting confirmation"}: <a href={`https://preprod.cardanoscan.io/transaction/${hash}`} target="_blank" rel="noreferrer">View transaction</a>{!confirmed && <button type="button" onClick={() => void check()} disabled={busy}>Check confirmation</button>}</p>}
+    {hash && <p role="status">{confirmed ? "Confirmed" : "Submitted; awaiting confirmation"}: <a href={`${cardanoscan}/transaction/${hash}`} target="_blank" rel="noreferrer">View transaction</a>{!confirmed && <button type="button" onClick={() => void check()} disabled={busy}>Check confirmation</button>}</p>}
     {sessionError && <p className="form-message error-message" role="alert">{sessionError}</p>}
     {error && <p className="form-message error-message" role="alert">{error}</p>}
   </section>;

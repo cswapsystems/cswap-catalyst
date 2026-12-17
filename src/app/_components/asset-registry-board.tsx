@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -49,7 +50,7 @@ export default function AssetRegistryBoard() {
     <main id="main-content" tabIndex={-1} className="page-main">
       <section className="hero">
         <div>
-          <span className="eyebrow">Shared pool marketplace · Preprod</span>
+          <span className="eyebrow">Shared pool marketplace · {lucidNetwork}</span>
           <h1>Asset Registry</h1>
           <p>Read the on-chain issuer approval record and review outstanding requests for new asset support. Shared-pool Instant Sell also requires a posted on-chain price and available reserves.</p>
         </div>

@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -28,7 +29,7 @@ export default function DexPoolsDirectory() {
       const tools = await import("@lucid-evolution/lucid");
       const [{ deployment }, lucid] = await Promise.all([
         loadDex(tools),
-        tools.Lucid(createBrowserChainProvider(tools), "Preprod", { presetProtocolParameters: tools.PROTOCOL_PARAMETERS_DEFAULT }),
+        tools.Lucid(createBrowserChainProvider(tools), lucidNetwork, { presetProtocolParameters: tools.PROTOCOL_PARAMETERS_DEFAULT }),
       ]);
       const discovered: Pool[] = [];
       for (const utxo of await lucid.utxosAt(deployment.ammAddress)) {
@@ -67,7 +68,7 @@ export default function DexPoolsDirectory() {
   return <section className="dex-pools pools-directory" aria-labelledby="pools-directory-title">
     <div className="dex-pools-head"><div><span className="section-kicker">Live on-chain markets</span><h2 id="pools-directory-title">Available trading pairs</h2><p>Spot prices and liquidity are calculated from current authenticated pool reserves. Execution prices change with trade size, fees, and intervening transactions.</p></div><button type="button" className="refresh-button" onClick={() => void refresh()} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button></div>
     {error && <p className="dex-warning" role="alert">{error}</p>}
-    {loading && !rows.length && <p className="dex-empty" role="status">Reading active pools from Cardano Preprod…</p>}
+    {loading && !rows.length && <p className="dex-empty" role="status">Reading active pools from Cardano {lucidNetwork}…</p>}
     {!loading && !error && !rows.length && <p className="dex-empty">No authenticated trading pools are currently active.</p>}
     {rows.length > 0 && <div className="pools-list">{rows.map(({ pool, token, quote, nativeQuote, price }) => <article className="pool-directory-row" key={pool.id}>
       <div className="pool-directory-pair"><span className="pool-pair-icon" aria-hidden="true">⇄</span><div><h3>{token} / {quote}</h3><code title={assetUnit(pool.assetB)}>{shortUnit(assetUnit(pool.assetB))}</code></div></div>

@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { formatWalletAda, summarizeWalletAssets, walletAssetName, type WalletAss
 import { assetDisplayName, cachedAssetName, loadAssetNames, rememberAssetName } from "@/lib/asset-display-name";
 import { marketplaceDeployment } from "@/lib/protocol/marketplace-deployment";
 import { assetUnit, decodePool, dexLpDisplayName, isAuthenticatedPool, type AssetClass, type Deployment } from "@/lib/protocol/dex-client";
-import dexDeployment from "../../../dex-deployment.preprod.json";
+import { dexDeployment } from "@/lib/deployments";
 import PortfolioSale from "./portfolio-sale";
 import WorkflowLinks from "./workflow-links";
 import FractionalizeForm from "./fractionalize-form";
@@ -60,7 +61,7 @@ async function loadFractionVaultLinks(lucid: LucidEvolution): Promise<Map<string
   const blueprint = await response.json() as { vaultCompiledCode?: string; error?: string };
   if (!response.ok || !blueprint.vaultCompiledCode) throw new Error(blueprint.error ?? "Fractionalization validator unavailable.");
   const tools = await import("@lucid-evolution/lucid");
-  const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "mainnet" ? "Mainnet" as const : "Preprod" as const;
+  const network = lucidNetwork;
   const vaultAddress = tools.validatorToAddress(network, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
   const links = new Map<string, FractionVaultLink>();
   for (const utxo of await lucid.utxosAt(vaultAddress)) {

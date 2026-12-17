@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork, mainnet, networkNotice } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -28,12 +29,12 @@ export default function PlatformHeader() {
         <Link href="/vault" aria-current={path === "/vault" ? "page" : undefined}>Vault activity<small>Inspect assets held in custody</small></Link>
         <div className="header-menu-divider" />
         {canOperate ? <Link href="/team" aria-current={path === "/team" ? "page" : undefined}>Operator console<small>Approvals, pricing and pool controls</small></Link> : <div className="header-menu-disabled" aria-disabled="true">Operator console<small>{operatorAccess === "checking" ? "Checking wallet access…" : "Requires an operator or Team wallet"}</small></div>}
-        <p className="header-network-note"><span />Preprod testnet · Test assets only</p>
+        <p className="header-network-note"><span />{networkNotice}</p>
       </HeaderDisclosure>
       <CardanoWalletButton />
     </div>
   </header><div className="app-context-bar">
     {section ? <nav className="app-section-nav" aria-label={`${section.label} navigation`}><span className="app-section-label">{section.label}</span>{section.items.map(({ href, label }) => <Link key={href} href={href} className={path === href ? "active" : ""} aria-current={path === href ? "page" : undefined}>{label}</Link>)}</nav> : <span className="app-context-label">{navigation.section?.label === "Operations" ? path === "/registry" ? "Asset approval requests" : "Operator access" : "Real-world asset marketplace"}</span>}
-    <span className="app-network-label"><i aria-hidden="true" />Preprod<span> · Testnet</span></span>
+    <span className="app-network-label"><i aria-hidden="true" />{lucidNetwork}{!mainnet && <span> · Testnet</span>}</span>
   </div></>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork, networkId } from "@/lib/cardano-network";
 
 import { createContext, ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { LucidEvolution } from "@lucid-evolution/lucid";
@@ -7,7 +8,7 @@ import { createBrowserChainProvider } from "@/lib/browser-chain-provider";
 import { isOperatorIdentity } from "@/lib/operator-access";
 import { marketplaceDeployment, marketplaceTeamKey } from "@/lib/protocol/marketplace-deployment";
 import { registryIssuer } from "@/lib/asset-registry";
-import dexDeployment from "../../../dex-deployment.preprod.json";
+import { dexDeployment } from "@/lib/deployments";
 import { availableCardanoWallets, getCardanoWallet, preferredCardanoWallet, type AvailableWallet } from "@/lib/cardano-wallets";
 import type { RememberedWallet } from "@/lib/wallet-memory";
 
@@ -31,9 +32,11 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     defaultWallet: preferredCardanoWallet,
     initialize: async (api) => {
       const tools = await import("@lucid-evolution/lucid");
-      const lucid = await tools.Lucid(createBrowserChainProvider(tools), "Preprod");
+      const lucid = await tools.Lucid(createBrowserChainProvider(tools), lucidNetwork);
       lucid.selectWallet.fromAPI(api);
-      return { lucid, address: await lucid.wallet().address() };
+      const address = await lucid.wallet().address();
+      if (tools.getAddressDetails(address).networkId !== networkId) throw new Error("Wallet address network mismatch.");
+      return { lucid, address };
     },
   }));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot);

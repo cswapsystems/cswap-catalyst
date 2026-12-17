@@ -1,4 +1,5 @@
 "use client";
+import { adaUnit, chain, lucidNetwork, networkId } from "@/lib/cardano-network";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useWallet } from "./wallet-context";
@@ -13,7 +14,7 @@ type Tools = typeof import("@lucid-evolution/lucid");
 type AssetClass = { policyId: string; assetName: string };
 type Constr = { index: number; fields: unknown[] };
 type Deployment = {
-  network: "preprod";
+  network: "preprod" | "mainnet";
   admin: string;
   factoryToken: string;
   factoryAddress: string;
@@ -97,6 +98,7 @@ function parseUnit(value: string, label: string): AssetClass {
 
 function addressData(tools: Tools, address: string) {
   const details = tools.getAddressDetails(address);
+  if (details.networkId !== networkId) throw new Error("Address network mismatch.");
   if (!details?.paymentCredential) throw new Error("Address has no supported payment credential.");
   const credential = (item: { type: "Key" | "Script"; hash: string }) => item.type === "Key" ? { PubKeyCredential: [item.hash] } : { ScriptCredential: [item.hash] };
   return tools.Data.from(tools.Data.to({
@@ -136,7 +138,7 @@ function formatUnitPrice(quoteAmount: bigint, fractionAmount: bigint) {
 }
 
 function displayAsset(asset: AssetClass) {
-  if (!asset.policyId) return "tADA";
+  if (!asset.policyId) return adaUnit;
   try {
     const bytes = Uint8Array.from(asset.assetName.match(/.{2}/g) ?? [], (item) => Number.parseInt(item, 16));
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes) || "Token";
@@ -196,15 +198,16 @@ async function loadContext(tools: Tools): Promise<Context> {
   const body = await response.json() as { validators?: Record<string, string>; deployment?: Deployment; error?: string };
   if (!response.ok || !body.validators || !body.deployment) throw new Error(body.error ?? "DEX deployment is unavailable.");
   const deployment = body.deployment;
+  if (deployment.network !== chain) throw new Error("DEX deployment network mismatch.");
   const factoryToken = parseUnit(deployment.factoryToken, "Factory token");
   const offer = { type: "PlutusV3" as const, script: body.validators["bootstrap_offer.bootstrap_offer.spend"] };
   if (!offer.script) throw new Error("DEX bootstrap-offer validator is unavailable.");
-  const bootstrapAddress = tools.validatorToAddress("Preprod", offer);
+  const bootstrapAddress = tools.validatorToAddress(lucidNetwork, offer);
   const factory = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["factory_state.factory_state.spend"], [deployment.admin, addressData(tools, bootstrapAddress) as import("@lucid-evolution/lucid").Data]) };
   const amm = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["amm_pool.amm_pool.spend"], [assetData(tools, factoryToken)]) };
   const lp = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["lp_policy.lp_policy.mint"], [assetData(tools, factoryToken), addressData(tools, deployment.ammAddress) as import("@lucid-evolution/lucid").Data]) };
   const poolFactory = { type: "PlutusV3" as const, script: tools.applyParamsToScript(body.validators["pool_factory.pool_factory.mint"], [assetData(tools, factoryToken), addressData(tools, deployment.ammAddress) as import("@lucid-evolution/lucid").Data, deployment.lpPolicyId]) };
-  if (deployment.bootstrapOfferAddress !== bootstrapAddress || tools.validatorToAddress("Preprod", factory) !== deployment.factoryAddress || tools.validatorToAddress("Preprod", amm) !== deployment.ammAddress || tools.mintingPolicyToId(lp) !== deployment.lpPolicyId || tools.mintingPolicyToId(poolFactory) !== deployment.poolPolicyId) throw new Error("DEX deployment must be redeployed for the three-party bootstrap validators.");
+  if (deployment.bootstrapOfferAddress !== bootstrapAddress || tools.validatorToAddress(lucidNetwork, factory) !== deployment.factoryAddress || tools.validatorToAddress(lucidNetwork, amm) !== deployment.ammAddress || tools.mintingPolicyToId(lp) !== deployment.lpPolicyId || tools.mintingPolicyToId(poolFactory) !== deployment.poolPolicyId) throw new Error("DEX deployment must be redeployed for the three-party bootstrap validators.");
   return { deployment, bootstrapAddress, scripts: { offer, factory, amm, lp, poolFactory } };
 }
 
@@ -526,8 +529,8 @@ export default function DexBootstrapWorkbench() {
         <label className="field"><span className="field-label">FT units to lock</span><input inputMode="numeric" pattern="[0-9]+" value={form.fractionAmount} onChange={(event) => update("fractionAmount", event.target.value)} required /></label>
         <label className="field"><span className="field-label">FT owner LP share (%)</span><input inputMode="decimal" value={form.ownerShare} onChange={(event) => update("ownerShare", event.target.value)} required /><span className="field-hint">Set 100% to deposit the quote side yourself and receive all LP tokens. A smaller share requires a separate liquidity provider.</span></label>
       </div>
-      <fieldset className="dex-quote-choice"><legend>Quote side</legend><div className="segmented-control"><button type="button" className={form.quoteKind === "ada" ? "selected" : ""} onClick={() => update("quoteKind", "ada")}>tADA</button><button type="button" className={form.quoteKind === "usdcx" ? "selected" : ""} onClick={() => update("quoteKind", "usdcx")}>USDCx</button></div><div className="dex-form-grid">{form.quoteKind === "usdcx" && <label className="field field-wide"><span className="field-label">USDCx asset unit</span><input value={form.usdcxUnit} onChange={(event) => update("usdcxUnit", event.target.value)} placeholder="Policy ID + asset name in hex" required /></label>}<label className="field"><span className="field-label">{form.quoteKind === "ada" ? "ADA RESERVE" : "USDCx RESERVE"}</span><input inputMode="numeric" pattern="[0-9]+" value={form.quoteAmount} onChange={(event) => update("quoteAmount", event.target.value)} required /><span className="field-hint">{form.quoteKind === "ada" ? "Whole ADA; the LP funds the balance after the locked buffer." : "Smallest USDCx units; the LP funds the full quote reserve."}</span></label><label className="field"><span className="field-label">Pool ADA buffer</span><input inputMode="numeric" pattern="[0-9]+" value={form.poolAda} onChange={(event) => update("poolAda", event.target.value)} required /><span className="field-hint">At least 2 tADA, locked with the FT to keep the escrow and token/token pool valid.</span></label></div></fieldset>
-      <div className="dex-starting-price" aria-live="polite"><span>Starting pool price</span>{startingPrice ? <strong>1 FT = {startingPrice} {form.quoteKind === "ada" ? "tADA" : "USDCx smallest units"}</strong> : <strong>Enter positive FT and quote reserves</strong>}<p>Based on the final quote reserve divided by FT units. The ADA buffer is part of the tADA reserve; swaps and fees change the execution price.</p></div>
+      <fieldset className="dex-quote-choice"><legend>Quote side</legend><div className="segmented-control"><button type="button" className={form.quoteKind === "ada" ? "selected" : ""} onClick={() => update("quoteKind", "ada")}>{adaUnit}</button><button type="button" className={form.quoteKind === "usdcx" ? "selected" : ""} onClick={() => update("quoteKind", "usdcx")}>USDCx</button></div><div className="dex-form-grid">{form.quoteKind === "usdcx" && <label className="field field-wide"><span className="field-label">USDCx asset unit</span><input value={form.usdcxUnit} onChange={(event) => update("usdcxUnit", event.target.value)} placeholder="Policy ID + asset name in hex" required /></label>}<label className="field"><span className="field-label">{form.quoteKind === "ada" ? "ADA RESERVE" : "USDCx RESERVE"}</span><input inputMode="numeric" pattern="[0-9]+" value={form.quoteAmount} onChange={(event) => update("quoteAmount", event.target.value)} required /><span className="field-hint">{form.quoteKind === "ada" ? "Whole ADA; the LP funds the balance after the locked buffer." : "Smallest USDCx units; the LP funds the full quote reserve."}</span></label><label className="field"><span className="field-label">Pool ADA buffer</span><input inputMode="numeric" pattern="[0-9]+" value={form.poolAda} onChange={(event) => update("poolAda", event.target.value)} required /><span className="field-hint">At least 2 {adaUnit}, locked with the FT to keep the escrow and token/token pool valid.</span></label></div></fieldset>
+      <div className="dex-starting-price" aria-live="polite"><span>Starting pool price</span>{startingPrice ? <strong>1 FT = {startingPrice} {form.quoteKind === "ada" ? `${adaUnit}` : "USDCx smallest units"}</strong> : <strong>Enter positive FT and quote reserves</strong>}<p>Based on the final quote reserve divided by FT units. The ADA buffer is part of the {adaUnit} reserve; swaps and fees change the execution price.</p></div>
       <div className="form-footer"><p><span className="status-dot" />{lucid ? " Wallet connected — review the on-chain terms before signing." : " Connect wallet to lock the FT side."}</p>{!lucid ? <button type="button" className="primary-button" onClick={() => void connect()} disabled={loading}>Connect wallet</button> : <button type="submit" className="primary-button" disabled={loading || !context || availableAssets.length === 0}>{loading ? "Awaiting wallet…" : "Create bootstrap offer"} <span className="button-arrow">↗</span></button>}</div>
     </form>
     {sessionError && <p className="form-message error-message" role="alert">{sessionError}</p>}
@@ -550,7 +553,7 @@ export default function DexBootstrapWorkbench() {
       {context && lucid && loaded && !offers.some((offer) => offer.providerAddress) && <p className="dex-empty">No funded escrows are waiting for Team pool creation.</p>}
       {offerSummary.filter(({ offer }) => offer.providerAddress).map(({ offer, liquidity, ownerLp }) => <article className="dex-bootstrap-offer" key={offer.id}>
         <div><span className="marketplace-badge">Funded on-chain</span><strong>{displayAsset(offer.fraction)} · {format(offer.fractionAmount)} FT units</strong><code>{assetUnit(offer.fraction)}</code></div>
-        <dl><div><dt>{offer.quote.policyId ? displayAsset(offer.quote) + " RESERVE" : "ADA RESERVE"}</dt><dd>{offer.quote.policyId ? format(offer.quoteAmount) + " " + displayAsset(offer.quote) + " base units" : formatAda(offer.quoteAmount) + " ADA"} · <code>{assetUnit(offer.quote)}</code></dd></div><div><dt>Locked ADA buffer</dt><dd>{formatAda(offer.poolLovelace)} tADA</dd></div><div><dt>FT provider</dt><dd><code>{offer.owner}</code></dd></div><div><dt>Liquidity provider</dt><dd><code>{offer.providerAddress}</code></dd></div><div><dt>LP allocation</dt><dd>{format(ownerLp)} / {format(liquidity - ownerLp)}</dd></div></dl>
+        <dl><div><dt>{offer.quote.policyId ? displayAsset(offer.quote) + " RESERVE" : "ADA RESERVE"}</dt><dd>{offer.quote.policyId ? format(offer.quoteAmount) + " " + displayAsset(offer.quote) + " base units" : formatAda(offer.quoteAmount) + " ADA"} · <code>{assetUnit(offer.quote)}</code></dd></div><div><dt>Locked ADA buffer</dt><dd>{formatAda(offer.poolLovelace)} {adaUnit}</dd></div><div><dt>FT provider</dt><dd><code>{offer.owner}</code></dd></div><div><dt>Liquidity provider</dt><dd><code>{offer.providerAddress}</code></dd></div><div><dt>LP allocation</dt><dd>{format(ownerLp)} / {format(liquidity - ownerLp)}</dd></div></dl>
         <div className="dex-bootstrap-offer-actions">{isTeam ? <button type="button" className="primary-button" onClick={() => void finalize(offer)} disabled={loading}>Create pool <span className="button-arrow">↗</span></button> : <span className="dex-empty">Awaiting the configured Team creator wallet.</span>}</div>
       </article>)}
     </section>

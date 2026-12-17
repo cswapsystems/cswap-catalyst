@@ -1,3 +1,4 @@
+import { chain } from "@/lib/cardano-network";
 export const dynamic = "force-dynamic";
 
 const walletAddressVariables = [
@@ -16,7 +17,7 @@ export async function GET() {
 
   if (addresses.length === 0) return Response.json({ balances: {} });
 
-  const network = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "preprod" ? "preprod" : "mainnet";
+  const network = chain;
   const baseUrl = network === "preprod" ? "https://preprod.koios.rest/api/v1" : "https://api.koios.rest/api/v1";
 
   try {

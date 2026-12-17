@@ -1,4 +1,5 @@
 "use client";
+import { adaUnit, lucidNetwork } from "@/lib/cardano-network";
 
 import { FormEvent, RefObject, useRef, useState } from "react";
 import { buildRwaManifest, buildRwaManifestPreview, initialRwaMetadataInput, RwaMetadataInput, validateRwaMetadata } from "@/lib/rwa-metadata";
@@ -101,7 +102,7 @@ export default function Cip25MintForm() {
       const seed = (await lucid.utxosAt(address))
         .filter((utxo) => Object.keys(utxo.assets).every((unit) => unit === "lovelace") && utxo.assets.lovelace > BigInt(5_000_000))
         .sort((a, b) => (a.assets.lovelace > b.assets.lovelace ? -1 : 1))[0];
-      if (!seed) throw new Error("Connected wallet needs an ADA-only UTxO with at least 5 tADA.");
+      if (!seed) throw new Error(`Connected wallet needs an ADA-only UTxO with at least 5 ${adaUnit}.`);
       const policy = { type: "PlutusV3" as const, script: applyParamsToScript(compiledCode, [new Constr(0, [seed.txHash, BigInt(seed.outputIndex)])]) };
       const policyId = mintingPolicyToId(policy);
       const assetName = fromText(form.tokenName.trim());
@@ -133,7 +134,7 @@ export default function Cip25MintForm() {
 
   const preview = buildRwaManifestPreview(form);
   return <section className="work-card form-card">
-    <div className="section-heading"><div><span className="section-kicker">CIP-25 / RWA issuance</span><h2>Mint a documented RWA NFT</h2></div><span className="step-badge">Preprod</span></div>
+    <div className="section-heading"><div><span className="section-kicker">CIP-25 / RWA issuance</span><h2>Mint a documented RWA NFT</h2></div><span className="step-badge">{lucidNetwork}</span></div>
     <p className="mint-intro">Create a structured public record for a Real Estate or Collectible asset. The app generates the JSON manifest and pins it with the image and authenticity document before your wallet signs the one-shot mint.</p>
     <form onSubmit={mint} className="mint-contract-form">
       <fieldset className="mint-form-section"><legend>1. Asset classification</legend><p>Choose the RWA category first. Fields marked * are required.</p><div className="field-grid">

@@ -1,6 +1,7 @@
+import { chain } from "./cardano-network.ts";
 export type PendingMarketTransaction = {
   version: 1;
-  network: "preprod";
+  network: "preprod" | "mainnet";
   wallet: string;
   operation: string;
   listingId?: string;
@@ -8,7 +9,7 @@ export type PendingMarketTransaction = {
   submittedAt: number;
 };
 
-export const PENDING_MARKET_PREFIX = "cswap.pending-market.preprod.v1.";
+export const PENDING_MARKET_PREFIX = "cswap.pending-market." + chain + ".v1.";
 export const PENDING_MARKET_EVENT = "cswap:pending-market-changed";
 
 type PendingResult =
@@ -31,7 +32,7 @@ export function readPendingMarket(storage: StorageReader, wallet: string): Pendi
   if (raw === null) return { kind: "empty" };
   try {
     const value = JSON.parse(raw) as PendingMarketTransaction;
-    if (value?.version !== 1 || value.network !== "preprod" || value.wallet !== wallet || typeof value.operation !== "string" || !/^[a-zA-Z][a-zA-Z -]{0,79}$/.test(value.operation) || (value.listingId !== undefined && (typeof value.listingId !== "string" || !/^[0-9a-f]{64}#[0-9]+$/.test(value.listingId))) || typeof value.hash !== "string" || !/^[0-9a-f]{64}$/.test(value.hash) || !Number.isSafeInteger(value.submittedAt) || value.submittedAt <= 0) throw new Error("invalid");
+    if (value?.version !== 1 || value.network !== chain || value.wallet !== wallet || typeof value.operation !== "string" || !/^[a-zA-Z][a-zA-Z -]{0,79}$/.test(value.operation) || (value.listingId !== undefined && (typeof value.listingId !== "string" || !/^[0-9a-f]{64}#[0-9]+$/.test(value.listingId))) || typeof value.hash !== "string" || !/^[0-9a-f]{64}$/.test(value.hash) || !Number.isSafeInteger(value.submittedAt) || value.submittedAt <= 0) throw new Error("invalid");
     return { kind: "pending", transaction: value };
   } catch {
     return { kind: "unavailable", message: "A saved transaction record is invalid. Signing is blocked so a submitted transaction is not accidentally repeated. Preserve browser storage and contact support." };
@@ -39,6 +40,7 @@ export function readPendingMarket(storage: StorageReader, wallet: string): Pendi
 }
 
 export function savePendingMarket(storage: StorageWriter, transaction: PendingMarketTransaction) {
+  if (transaction.network !== chain) throw new Error("Pending transaction network mismatch.");
   const current = readPendingMarket(storage, transaction.wallet);
   if (current.kind === "unavailable") throw new Error(current.message);
   if (current.kind === "pending" && current.transaction.hash !== transaction.hash) throw new Error("Another Marketplace transaction is awaiting confirmation. Check it before signing again.");

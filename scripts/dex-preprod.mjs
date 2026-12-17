@@ -1,9 +1,9 @@
 import { readFile, writeFile, rename, access } from "node:fs/promises";
 import { Blockfrost } from "@lucid-evolution/provider";
 import { AddressSchema, Constr, Data, Lucid, applyParamsToScript, fromText, getAddressDetails, mintingPolicyToId, validatorToAddress } from "@lucid-evolution/lucid";
+import { networkProviderUrl } from "../src/lib/blockfrost-endpoint.mjs";
 
 const NETWORK = "Preprod";
-const API = "https://cardano-preprod.blockfrost.io/api/v0";
 const DEPLOYMENT_FILE = new URL("../dex-deployment.preprod.json", import.meta.url);
 const PENDING_FILE = new URL("../dex-deployment.preprod.pending.json", import.meta.url);
 
@@ -29,7 +29,7 @@ async function blueprint() {
 async function context() {
   const env = parseEnv(await readFile(new URL("../.env.local", import.meta.url), "utf8"));
   if (!env.CARDANO_WALLET_SEED || !env.BLOCKFROST_PROJECT_ID) throw new Error("CARDANO_WALLET_SEED and BLOCKFROST_PROJECT_ID are required.");
-  const lucid = await Lucid(new Blockfrost(API, env.BLOCKFROST_PROJECT_ID), NETWORK);
+  const lucid = await Lucid(new Blockfrost(networkProviderUrl(env.BLOCKFROST_API_URL, "preprod"), env.BLOCKFROST_PROJECT_ID), NETWORK);
   lucid.selectWallet.fromSeed(env.CARDANO_WALLET_SEED);
   const walletAddress = await lucid.wallet().address();
   const admin = getAddressDetails(walletAddress).paymentCredential;

@@ -1,3 +1,5 @@
+import { lucidNetwork } from "../cardano-network.ts";
+import { assertWalletSession } from "../wallet-guard.ts";
 import type { LucidEvolution, Script } from "@lucid-evolution/lucid";
 import { marketplaceDeployment, marketplaceOrderbookAddress, marketplacePoolAddress } from "./marketplace-deployment";
 import { addressData, type Tools } from "./dex-client";
@@ -14,13 +16,13 @@ export async function marketplaceScript(tools: Tools, name: string, parameterAdd
 }
 export async function reviewedOrderbook(tools: Tools) {
   const script: Script = { type: "PlutusV3", script: await marketplaceCode("marketplace_listing_escrow.marketplace_listing_escrow.spend") };
-  if (tools.validatorToAddress("Preprod", script) !== marketplaceOrderbookAddress) throw new Error("Marketplace deployment is schema-incompatible. The configured orderbook does not match the updated blueprint. Signing is disabled until a reviewed deployment/migration is configured.");
+  if (tools.validatorToAddress(lucidNetwork, script) !== marketplaceOrderbookAddress) throw new Error("Marketplace deployment is schema-incompatible. The configured orderbook does not match the updated blueprint. Signing is disabled until a reviewed deployment/migration is configured.");
   return script;
 }
 export async function readSharedPool(lucid: LucidEvolution, tools: Tools) {
   const orderbook = await reviewedOrderbook(tools);
   const script = await marketplaceScript(tools, "shared_reserve_pool.shared_reserve_pool.spend", marketplaceOrderbookAddress);
-  if (tools.validatorToAddress("Preprod", script) !== marketplacePoolAddress) throw new Error("Shared-pool deployment does not match the updated blueprint. Migration / fresh deployment is required before signing.");
+  if (tools.validatorToAddress(lucidNetwork, script) !== marketplacePoolAddress) throw new Error("Shared-pool deployment does not match the updated blueprint. Migration / fresh deployment is required before signing.");
   const utxo = await lucid.utxoByUnit(marketplaceDeployment.pool.token);
   if (!utxo || utxo.address !== marketplacePoolAddress) throw new Error("Shared-pool identity is not at its configured address.");
   const pool = decodeSharedPool(tools, utxo);
@@ -47,7 +49,7 @@ async function poolIdentity(tools: Tools, token: MarketAsset): Promise<MarketScr
   return tools.mintingPolicyToId(script) === token.policyId ? { script, redeemer: tools.Data.to(new tools.Constr(0, [])) } : undefined;
 }
 export async function assertMarketWallet(lucid: LucidEvolution, address: string) {
-  if (await lucid.wallet().address() !== address || lucid.config().network !== "Preprod") throw new Error("Wallet account/network changed. Reconnect and review the transaction.");
+  await assertWalletSession(lucid, address);
 }
 export async function assertFreshPool(lucid: LucidEvolution, tools: Tools, expected: { utxo: import("@lucid-evolution/lucid").UTxO }) {
   const current = await readSharedPool(lucid, tools);

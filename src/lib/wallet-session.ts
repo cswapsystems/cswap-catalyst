@@ -1,6 +1,7 @@
+import { chain, lucidNetwork, networkId } from "./cardano-network.ts";
 import type { LucidEvolution, WalletApi } from "@lucid-evolution/lucid";
 
-export const WALLET_STORAGE_KEY = "cswap.wallet.preprod";
+export const WALLET_STORAGE_KEY = "cswap.wallet." + chain;
 export type WalletSnapshot = {
   address: string;
   lucid: LucidEvolution | null;
@@ -50,7 +51,7 @@ export function createWalletSession(dependencies: Dependencies) {
         const extension = selectedKey ? dependencies.extension(selectedKey) : undefined;
         if (!extension) {
           if (automatic) { publish(initialSnapshot); return null; }
-          throw new Error(selectedKey ? `${selectedKey} is not available. Choose an installed Cardano wallet.` : "Install a CIP-30 Cardano wallet and switch it to Preprod.");
+          throw new Error(selectedKey ? `${selectedKey} is not available. Choose an installed Cardano wallet.` : `Install a CIP-30 Cardano wallet and switch it to ${lucidNetwork}.`);
         }
         if (automatic && !await extension.isEnabled()) {
           if (attempt !== generation) return null;
@@ -61,7 +62,7 @@ export function createWalletSession(dependencies: Dependencies) {
         if (attempt !== generation) return null;
         const api = await extension.enable();
         if (attempt !== generation) return null;
-        if (await api.getNetworkId() !== 0) throw new Error(`${extension.name || selectedKey} must be set to Cardano Preprod.`);
+        if (await api.getNetworkId() !== networkId) throw new Error(`${extension.name || selectedKey} must be set to Cardano ${lucidNetwork}.`);
         if (attempt !== generation) return null;
         const connection = await dependencies.initialize(api);
         if (attempt !== generation) return null;

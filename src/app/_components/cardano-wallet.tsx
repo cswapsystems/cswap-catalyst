@@ -1,4 +1,5 @@
 "use client";
+import { lucidNetwork } from "@/lib/cardano-network";
 
 import { useWallet } from "./wallet-context";
 import Link from "next/link";
@@ -31,7 +32,7 @@ export default function CardanoWalletButton() {
 
   return <span className="wallet-connect-wrap"><HeaderDisclosure label={<><span className="wallet-glyph" aria-hidden="true">⌁</span>{status === "connecting" ? "Connecting…" : "Connect wallet"}</>}>
     <span className="header-menu-label">Installed Cardano wallets</span>
-    {wallets.length ? wallets.map((wallet) => <button key={wallet.key} type="button" className="header-wallet-option" disabled={status === "connecting"} onClick={() => void connect(wallet.key)}>{wallet.name}<small>Cardano Preprod</small></button>) : <p className="header-wallet-empty">No CIP-30 wallet detected. Install a Cardano browser wallet, then reload this page.</p>}
+    {wallets.length ? wallets.map((wallet) => <button key={wallet.key} type="button" className="header-wallet-option" disabled={status === "connecting"} onClick={() => void connect(wallet.key)}>{wallet.name}<small>Cardano {lucidNetwork}</small></button>) : <p className="header-wallet-empty">No CIP-30 wallet detected. Install a Cardano browser wallet, then reload this page.</p>}
     <RecentWallets />
     {status === "error" && <p className="header-wallet-error" role="alert">{error}</p>}
   </HeaderDisclosure></span>;
