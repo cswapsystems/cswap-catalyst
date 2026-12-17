@@ -1,9 +1,24 @@
 export type UploadKind = "image" | "proof" | "metadata";
 export type MediaType = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "application/json";
 
+export function storageBaseUrl(value: string | undefined): string {
+  if (!value) throw new Error("ASSET_FILES_PUBLIC_BASE_URL is required.");
+  const url = new URL(value);
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.search || url.hash) {
+    throw new Error("ASSET_FILES_PUBLIC_BASE_URL must be a credential-free HTTPS URL.");
+  }
+  return url.href.replace(/\/+$/, "");
+}
+
+export function storageObjectKey(kind: UploadKind, sha256: string, mediaType: MediaType): string {
+  if (!isUploadKind(kind) || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error("Invalid asset file identity.");
+  const extension = mediaType === "image/png" ? "png" : mediaType === "image/jpeg" ? "jpg" : mediaType === "image/webp" ? "webp" : mediaType === "application/pdf" ? "pdf" : "json";
+  return `assets/${kind}/${sha256}.${extension}`;
+}
+
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 // One file plus the "kind" field; the overhead covers multipart boundaries, headers and the filename.
-export const MAX_UPLOAD_FIELDS = 2;
+export const MAX_UPLOAD_FIELDS = 6;
 export const MAX_UPLOAD_BYTES = MAX_FILE_BYTES + 16 * 1024;
 
 export function isUploadKind(value: unknown): value is UploadKind {
@@ -18,9 +33,18 @@ export function uploadLengthError(contentLength: string | null): { error: string
 }
 
 export function hasAllowedUploadFields(form: FormData): boolean {
-  let count = 0;
-  for (const [name] of form) if (++count > MAX_UPLOAD_FIELDS || (name !== "file" && name !== "kind")) return false;
-  return true;
+  const allowed = new Set(["file", "kind", "address", "expires", "signature", "key"]);
+  const seen = new Set<string>();
+  for (const [name] of form) {
+    if (!allowed.has(name) || seen.has(name)) return false;
+    seen.add(name);
+  }
+  return seen.size <= MAX_UPLOAD_FIELDS;
+}
+
+export function uploadAuthorizationPayload(network: "preprod" | "mainnet", origin: string, address: string, kind: UploadKind, sha256: string, expires: number): string {
+  const message = ["cswap.asset-upload.v1", network, origin, address, kind, sha256, String(expires)].join("\n");
+  return Array.from(new TextEncoder().encode(message), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function detectImageMediaType(bytes: Uint8Array): MediaType | null {

@@ -41,7 +41,7 @@ the burn-capable identity, so final LP exit and closure can complete.
 | E3 | **R10: deployment gate is partial.** `.github/workflows/verify.yml` now runs app lint/unit/build/browser checks, off-chain tests, and strict Aiken checks using each project's pinned compiler. It has not yet run in GitHub for this change. Amplify still runs only the Node unit tests before building, and Preprod transaction suites are deliberately not automatic. | Verify the first GitHub workflow run, then configure required status checks/branch protection or hosting integration so failures actually block publication. Keep on-chain acceptance separately authorized. |
 | E4 | Minter strict check fails locally because `contracts/minter/aiken.toml` pins v1.1.19 while the installed compiler is v1.1.21. The new CI matrix requests v1.1.19 for minter without changing deployed bytecode or blueprint identity. | Verify the first pinned-compiler CI result; install v1.1.19 locally when strict minter checks are needed. |
 | E5 | **R11: cloud targets are unconfirmed.** The owner confirmed a different AWS account is in use; the historical account/stack instructions are not current targets, and the historical stack was not found under the local `default`/`cswap` profiles in `us-west-1`. | Identify the active AWS account/profile, region, Amplify app and indexer stack/API URL, then align `docs/AMPLIFY_DEPLOYMENT.md` and `docs/OFFCHAIN_DEPLOYMENT.md`. Do not create a replacement stack by guesswork. |
-| E6 | Quota abuse is only reduced. The Blockfrost proxy now has an endpoint allowlist and body caps but no rate limit; IPFS upload has size/field caps but no authentication. | Add a WAF/rate-limit rule; consider requiring a wallet signature for uploads. |
+| E6 | Quota abuse is only reduced. The Blockfrost proxy has an endpoint allowlist and body caps but no rate limit. New S3 asset uploads require a wallet signature and have file caps, but a wallet can still make many uploads. | Add an edge rate/size policy before enabling hosted uploads. Review bucket IAM, CloudFront access and public-file retention. |
 | E7 | Legacy request cancellation still needs exact value. Old `pool_sell_request` outputs (source archived, pinned script in `legacy-request-recovery.json`) can only be cancelled if the UTxO value equals its datum. Mismatched outputs are unrecoverable under that script. | Cannot be changed for existing outputs. Optionally scan the legacy request address to confirm none are affected. |
 
 ## 4. Minor (P3)
@@ -87,7 +87,7 @@ tADA each on the first run); the remaining test funds stay in those wallets.
   `ReturnClosingInventory`; whole-escrow seller cancel.
 - Burnable `one_shot` identity, so final LP exit and pool closure complete (R06).
 - DEX owner cancel of malformed bootstrap escrows (R04).
-- IPFS gateway stored XSS; Blockfrost proxy allowlist; IPFS upload limits.
+- Legacy IPFS gateway stored XSS; Blockfrost proxy allowlist; signed S3 upload limits.
 - Shared pre-build/pre-sign wallet guard (R07); shared chain provider for all
   readers (R09); ADA pool reserve ≥ 2 ADA; Amplify unit-test gate (R10, partial).
 - Indexer registry authentication and fail-safe sync status (R03).

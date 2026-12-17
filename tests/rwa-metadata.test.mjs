@@ -9,8 +9,8 @@ import {
 } from "../src/lib/rwa-metadata.ts";
 
 const documents = {
-  image: { uri: "ipfs://image-cid", mediaType: "image/jpeg" },
-  authenticityProof: { uri: "ipfs://proof-cid", mediaType: "application/pdf" },
+  image: { uri: `https://assets.example.com/assets/image/${"a".repeat(64)}.jpg`, mediaType: "image/jpeg", sha256: "a".repeat(64) },
+  authenticityProof: { uri: `https://assets.example.com/assets/proof/${"b".repeat(64)}.pdf`, mediaType: "application/pdf", sha256: "b".repeat(64) },
 };
 
 function realEstateInput() {
@@ -37,13 +37,14 @@ function realEstateInput() {
 
 test("builds a normalized real-estate manifest", () => {
   const manifest = buildRwaManifest(realEstateInput(), documents, "2026-02-01T00:00:00.000Z");
-  assert.equal(manifest.schema, "cswap.rwa-manifest/v1");
+  assert.equal(manifest.schema, "cswap.rwa-manifest/v2");
   assert.equal(manifest.category, "real-estate");
   assert.deepEqual(manifest.issuer, { name: "Catalyst Asset Services Ltd.", country: "PH" });
   assert.deepEqual(manifest.valuation, { amount: "250000.50", currency: "USD", asOf: "2026-01-10" });
   assert.deepEqual(manifest.realEstate.area, { value: "125.5", unit: "sqm" });
   assert.equal("collectible" in manifest, false);
   assert.deepEqual(manifest.documents, documents);
+  assert.deepEqual(manifest.ownership, { registerOfRecord: "issuer-offchain", tokenRole: "public-reference" });
   assert.equal(isRwaManifestDocument(manifest), true);
 });
 
@@ -84,12 +85,14 @@ test("rejects malformed values and future dates", () => {
 test("preview provides a complete basic template before fields are filled", () => {
   const preview = buildRwaManifestPreview(initialRwaMetadataInput);
   assert.equal(preview.category, "real-estate");
-  assert.equal(preview.documents.image.uri, "ipfs://<image-cid>");
+  assert.equal(preview.documents.image.uri, "https://assets.example.com/assets/image/<sha256>.jpg");
   assert.ok(preview.realEstate.titleOrParcelReference);
 });
 
 test("server-side manifest guard rejects arbitrary JSON and invalid document URIs", () => {
   assert.equal(isRwaManifestDocument({ hello: "world" }), false);
   const manifest = buildRwaManifest(realEstateInput(), documents, "2026-02-01T00:00:00.000Z");
-  assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { uri: "https://example.com/image.jpg", mediaType: "image/jpeg" } } }), false);
+  assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, uri: "http://example.com/image.jpg" } } }), false);
+  assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, sha256: "bad" } } }), false);
+  assert.equal(isRwaManifestDocument({ ...manifest, ownership: { ...manifest.ownership, registerOfRecord: "onchain" } }), false);
 });

@@ -1,5 +1,7 @@
 "use client";
-import { adaUnit, lucidNetwork } from "@/lib/cardano-network";
+import { adaUnit, chain, lucidNetwork } from "@/lib/cardano-network";
+import { uploadAuthorizationPayload } from "@/lib/asset-upload";
+import type { LucidEvolution } from "@lucid-evolution/lucid";
 
 import { FormEvent, RefObject, useRef, useState } from "react";
 import { buildRwaManifest, buildRwaManifestPreview, initialRwaMetadataInput, RwaMetadataInput, validateRwaMetadata } from "@/lib/rwa-metadata";
@@ -8,7 +10,7 @@ import { assertWalletSession } from "@/lib/wallet-guard";
 
 type UploadKind = "image" | "proof" | "metadata";
 type MediaType = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "application/json";
-type IpfsUpload = { uri: string; mediaType: MediaType };
+type AssetUpload = { uri: string; mediaType: MediaType; sha256: string };
 
 function metadataText(value: string): string | string[] {
   const chunks: string[] = [];
@@ -23,13 +25,23 @@ function metadataText(value: string): string | string[] {
   return chunks.length === 1 ? chunks[0] : chunks;
 }
 
-async function uploadAssetFile(file: File, kind: UploadKind): Promise<IpfsUpload> {
+async function uploadAssetFile(file: File, kind: UploadKind, lucid: LucidEvolution, address: string): Promise<AssetUpload> {
+  if (file.size === 0 || file.size > 5 * 1024 * 1024) throw new Error("Each public file must be between 1 byte and 5 MB.");
+  await assertWalletSession(lucid, address);
+  const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())), byte => byte.toString(16).padStart(2, "0")).join("");
+  const expires = Date.now() + 5 * 60_000;
+  const signed = await lucid.wallet().signMessage(address, uploadAuthorizationPayload(chain, window.location.origin, address, kind, sha256, expires));
+  await assertWalletSession(lucid, address);
   const body = new FormData();
   body.set("file", file);
   body.set("kind", kind);
-  const response = await fetch("/api/ipfs/upload", { method: "POST", body });
-  const payload = await response.json().catch(() => null) as (IpfsUpload & { error?: string }) | null;
-  if (!response.ok || !payload?.uri || !payload.mediaType) throw new Error(payload?.error ?? `Unable to upload the ${kind} file to IPFS.`);
+  body.set("address", address);
+  body.set("expires", String(expires));
+  body.set("signature", signed.signature);
+  body.set("key", signed.key);
+  const response = await fetch("/api/asset-files/upload", { method: "POST", body });
+  const payload = await response.json().catch(() => null) as (AssetUpload & { error?: string }) | null;
+  if (!response.ok || !payload?.uri || !payload.mediaType || payload.sha256 !== sha256) throw new Error(payload?.error ?? `Unable to store the ${kind} file.`);
   return payload;
 }
 
@@ -88,17 +100,17 @@ export default function Cip25MintForm() {
     try {
       const lucid = await connect();
       if (!lucid) throw new Error("Unable to connect a Cardano wallet. Check the wallet connection message.");
-      const uploadedImage = await uploadAssetFile(image, "image");
-      const uploadedProof = await uploadAssetFile(proof, "proof");
+      const address = await lucid.wallet().address();
+      const uploadedImage = await uploadAssetFile(image, "image", lucid, address);
+      const uploadedProof = await uploadAssetFile(proof, "proof", lucid, address);
       const generatedAt = new Date().toISOString();
       const manifest = buildRwaManifest(form, { image: uploadedImage, authenticityProof: uploadedProof }, generatedAt);
       const manifestFile = new File([JSON.stringify(manifest, null, 2)], `${form.tokenName.trim().replace(/[^a-zA-Z0-9_-]/g, "-") || "rwa"}-metadata.json`, { type: "application/json" });
-      const uploadedMetadata = await uploadAssetFile(manifestFile, "metadata");
+      const uploadedMetadata = await uploadAssetFile(manifestFile, "metadata", lucid, address);
       const { Constr, Data, applyParamsToScript, fromText, mintingPolicyToId } = await import("@lucid-evolution/lucid");
       const policyResponse = await fetch("/api/minter-blueprint", { cache: "no-store" });
       if (!policyResponse.ok) throw new Error("Unable to load the minter policy.");
       const { compiledCode }: { compiledCode: string } = await policyResponse.json();
-      const address = await lucid.wallet().address();
       const seed = (await lucid.utxosAt(address))
         .filter((utxo) => Object.keys(utxo.assets).every((unit) => unit === "lovelace") && utxo.assets.lovelace > BigInt(5_000_000))
         .sort((a, b) => (a.assets.lovelace > b.assets.lovelace ? -1 : 1))[0];
@@ -111,16 +123,17 @@ export default function Cip25MintForm() {
         [policyId]: { [form.tokenName.trim()]: {
           name: form.name.trim(), image: metadataText(uploadedImage.uri), mediaType: uploadedImage.mediaType,
           description: metadataText(form.description.trim()), rwaCategory: form.category, rwaManifest: metadataText(uploadedMetadata.uri),
+          rwaManifestSha256: uploadedMetadata.sha256, registerOfRecord: "issuer-offchain",
           files: [
-            { name: "Proof of authenticity", mediaType: uploadedProof.mediaType, src: metadataText(uploadedProof.uri) },
-            { name: "RWA metadata manifest", mediaType: uploadedMetadata.mediaType, src: metadataText(uploadedMetadata.uri) },
+            { name: "Proof of authenticity", mediaType: uploadedProof.mediaType, src: metadataText(uploadedProof.uri), sha256: uploadedProof.sha256 },
+            { name: "RWA metadata manifest", mediaType: uploadedMetadata.mediaType, src: metadataText(uploadedMetadata.uri), sha256: uploadedMetadata.sha256 },
           ],
         } }, version: "1.0",
       };
       const tx = await lucid.newTx().collectFrom([seed]).mintAssets({ [unit]: BigInt(1) }, Data.to(new Constr(0, [[assetName]]))).attach.MintingPolicy(policy).attachMetadata(721, cip25).pay.ToAddress(address, { lovelace: BigInt(2_000_000), [unit]: BigInt(1) }).complete();
       await assertWalletSession(lucid, address);
       const txHash = await (await tx.sign.withWallet().complete()).submit();
-      setStatus(`Image, authenticity proof, and generated ${form.category} manifest pinned to IPFS. Mint submitted: ${txHash}`);
+      setStatus(`Public image, authenticity proof, and ${form.category} manifest stored. Mint submitted: ${txHash}`);
       setForm(initialRwaMetadataInput);
       setImage(null);
       setProof(null);
@@ -135,7 +148,7 @@ export default function Cip25MintForm() {
   const preview = buildRwaManifestPreview(form);
   return <section className="work-card form-card">
     <div className="section-heading"><div><span className="section-kicker">CIP-25 / RWA issuance</span><h2>Mint a documented RWA NFT</h2></div><span className="step-badge">{lucidNetwork}</span></div>
-    <p className="mint-intro">Create a structured public record for a Real Estate or Collectible asset. The app generates the JSON manifest and pins it with the image and authenticity document before your wallet signs the one-shot mint.</p>
+    <p className="mint-intro">Create a public asset record with an image, proof and JSON manifest. Your wallet authorizes each file upload and signs the mint. The issuer’s off-chain register remains the legal ownership record.</p>
     <form onSubmit={mint} className="mint-contract-form">
       <fieldset className="mint-form-section"><legend>1. Asset classification</legend><p>Choose the RWA category first. Fields marked * are required.</p><div className="field-grid">
         <SelectField label="Category" value={form.category} onChange={(value) => update("category", value)}><option value="real-estate">Real Estate</option><option value="collectible">Collectibles</option></SelectField>
@@ -168,17 +181,17 @@ export default function Cip25MintForm() {
         <InputField label="Valuation date" value={form.valuationDate} onChange={(value) => update("valuationDate", value)} type="date" />
       </div></fieldset>
 
-      <fieldset className="mint-form-section"><legend>{form.category ? "4" : "3"}. Public evidence</legend><p>Do not upload KYC records, personal data, confidential contracts, or unredacted private information. IPFS records are public and cannot be reliably withdrawn.</p><div className="upload-list">
+      <fieldset className="mint-form-section"><legend>{form.category ? "4" : "3"}. Public evidence</legend><p>These files are publicly accessible. Do not upload KYC records, personal data, confidential contracts, or unredacted private information. Keep the legal ownership register with the issuer.</p><div className="upload-list">
         <FilePicker label="Upload asset image" file={image} accept="image/png,image/jpeg,image/webp" help="PNG, JPEG, or WebP up to 5 MB." inputRef={imageInput} disabled={submitting} onSelect={(file) => selectFile(setImage, file)} />
         <FilePicker label="Upload proof of authenticity" file={proof} accept="application/pdf,.pdf" help="Public PDF up to 5 MB, such as a redacted title record, certificate, or signed attestation." inputRef={proofInput} disabled={submitting} onSelect={(file) => selectFile(setProof, file)} />
       </div></fieldset>
 
       <label className="field description-field"><span className="field-label">Public asset description *</span><textarea required value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Describe the represented asset, ownership claim, verification context, and material limitations." minLength={20} maxLength={500} /><span className="field-hint">20–500 characters. This description is included in CIP-25 metadata.</span></label>
-      <label className="public-data-confirmation"><input type="checkbox" required checked={form.publicDataConfirmed} onChange={(event) => update("publicDataConfirmed", event.target.checked)} /><span>I confirm that I am authorized to submit this asset record and that all entered information and uploaded documents are approved for permanent public storage.</span></label>
-      <details className="metadata-template"><summary>Preview generated JSON metadata template</summary><p>The final file replaces the placeholder IPFS URIs after both uploads complete.</p><pre>{JSON.stringify(preview, null, 2)}</pre></details>
+      <label className="public-data-confirmation"><input type="checkbox" required checked={form.publicDataConfirmed} onChange={(event) => update("publicDataConfirmed", event.target.checked)} /><span>I am authorized to publish this record and its files, and I understand the issuer’s off-chain register determines legal ownership.</span></label>
+      <details className="metadata-template"><summary>Preview generated JSON metadata template</summary><p>The final file contains HTTPS links and SHA-256 hashes after the uploads complete.</p><pre>{JSON.stringify(preview, null, 2)}</pre></details>
       {error && <p className="form-message error-message" role="alert">{error}</p>}
       {status && <p className="form-message success-message" role="status">{status}</p>}
-      <div className="form-footer"><p><span className="status-dot" /> Structured manifest schema: cswap.rwa-manifest/v1</p><button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Uploading & awaiting wallet…" : "Review and mint"} <span className="button-arrow">↗</span></button></div>
+      <div className="form-footer"><p><span className="status-dot" /> Structured manifest schema: cswap.rwa-manifest/v2</p><button type="submit" className="primary-button" disabled={submitting}>{submitting ? "Authorizing files & mint…" : "Review and mint"} <span className="button-arrow">↗</span></button></div>
     </form>
   </section>;
 }

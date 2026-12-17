@@ -25,7 +25,7 @@ Open positions read vaults, direct listings, Instant Sell requests, bootstrap of
 
 Each source reports its own failure; unavailable sources must not be interpreted as zero positions. The escrow ADA total includes owned listings, requests, FT-owner bootstrap buffers and LP ADA deposited into funded bootstrap escrows. It excludes wallet cash, vault deposits and LP reserve value. Bootstrap ADA becomes pool liquidity when the Team creates the pool; funded contributions are not cancellable.
 
-Listings & requests uses owner-specific instructions and omits the public pool-inventory book. Counts show an unavailable marker until wallet data loads successfully; refresh is disabled without a connection. The Marketplace retains its buying view and the “Trade RWA ownership” heading.
+Listings & requests uses owner-specific instructions and omits the public pool-inventory book. Counts show an unavailable marker until wallet data loads successfully; refresh is disabled without a connection. The Marketplace retains its buying view and explains that newly issued tokens reference an issuer-controlled legal ownership register.
 
 This is a current-state view of configured deployments, not a historical indexer. LP-funded bootstrap escrows remain on-chain until the Team creates the pool; Portfolio identifies the open and funded states separately. Activity history remains the existing limited classifier.
 
