@@ -63,7 +63,8 @@ export default function TeamWorkbench({ onSettled }: { onSettled?: () => Promise
   }
   return <section className="work-card form-card"><div className="section-heading"><h2>Approve Instant Sell listings</h2><button type="button" className="refresh-button" disabled={loading || transaction.busy} onClick={() => void refresh()}>Refresh queue</button></div>
     <p>Review each seller, exact asset, escrow and current pool bid before signing. The pool pays the posted bid; the operator funds the new inventory output’s ADA buffer separately. A pending request does not reserve pool cash.</p>
-    <p><Link href="/team/inventory">Manage on-chain prices</Link></p>
+    {pool && !authorized && <p role="status">Only the configured batcher can execute approved Instant Sell orders.</p>}
+    <p><Link href="/team/inventory">View administrator-approved prices</Link></p>
     {!lucid && <p>Connect your wallet to read the queue.</p>}{error && <p role="alert">{error}</p>}
     {pool?.closing && <p role="status">Pool is closing. New acquisitions are disabled; the recorded LP recovers inventory from Shared reserves.</p>}
     {pool && <div className="operator-queue-status"><strong>{requests.length} matching Instant Sell escrow{requests.length === 1 ? "" : "s"} found</strong><span>Each shown UTxO passed inline-datum and exact locked-value decoding. Pool snapshot <code>{outputRef(pool.utxo)}</code>. Refresh after any chain change; the UTxO and pool are rechecked before signing.</span></div>}

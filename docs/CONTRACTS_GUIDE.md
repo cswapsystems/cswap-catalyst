@@ -13,7 +13,7 @@ The repository contains three related but separate systems:
    for many individual pools.
 
 The marketplace's shared quote pool is **not** a constant-product AMM. It is
-a fixed-price settlement pool: the batcher posts on-chain exact-asset buy/sell
+a fixed-price settlement pool: the administrator posts on-chain exact-asset buy/sell
 ratios, and validators enforce those prices, the reserve floor and accounting.
 
 The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) identifies the confirmed hardened Preprod scripts. Current source names are `marketplace_listing_escrow`, `shared_reserve_pool`, `pool_share_policy` and `pool_inventory_receipt_policy`; datum names and API kind `quote-pool` remain unchanged. Renaming source files alone is not a migration of old outputs.
@@ -102,9 +102,9 @@ This binds the initial fraction supply to the NFT locked in the vault. The
 seed is what makes the parameterized policy unique for that fractionalization
 instance.
 
-The `Burn` redeemer permits a negative mint for the fraction asset. The vault
-validator supplies the stricter condition for a complete Combine operation:
-the burn must equal the entire supply and must not include any other minting.
+The policy commits to the seed, vault script hash, original asset and supply.
+The `Burn` redeemer requires the matching vault input and exact full burn.
+Losing one fraction can permanently lock the NFT.
 
 ### 3.2 Vault validator and `VaultDatum`
 
@@ -113,7 +113,7 @@ Its datum is:
 
 ```text
 VaultDatum {
-  admin: VerificationKeyHash
+  owner: Address
   nft_policy: PolicyId
   nft_name: AssetName
   ft_policy: PolicyId
@@ -123,11 +123,10 @@ VaultDatum {
 }
 ```
 
-It has two actions:
+It has one action.
 
 | Redeemer | Purpose | Main checks |
 | --- | --- | --- |
-| `Update { new_total_fractions }` | Change tracked supply | Admin signature, no minting, same NFT and identity fields, continuing output with inline datum. |
 | `Withdraw` | Combine fractions back into the NFT | Burn exactly `total_fractions`, burn nothing else, and send the NFT to a pubkey address. |
 
 The intended Combine transaction is therefore:
@@ -435,8 +434,8 @@ the aggregate value of all open inventory.
 | `CompleteLpExit` | Recorded LP closes after inventory accounting reaches zero; burns identity and receives remaining reserve assets. |
 | `BatcherAcquire` | Acquires exactly one InstantSell listing at posted buy/sell prices while preserving the reserve floor. |
 | `InventorySale` | Any buyer buys a pool-owned listing; the pool receives the quote payment and the receipt is burned. |
-| `Reprice` | Batcher updates one inventory ask and aggregate ask, preserving cost and identity. |
-| `UpdatePrices` | Batcher updates posted exact-asset ratios; allowed while paused, not closing. |
+| `Reprice` | Administrator updates one inventory ask and aggregate ask, preserving cost and identity. |
+| `UpdatePrices` | Administrator updates posted exact-asset ratios; allowed while paused, not closing. |
 | `AdminUpdate` | Admin changes permitted configuration while preserving accounting fields. |
 | `AdminClose` | Admin closes an idle pool with zero LP supply and zero inventory cost/ask/count, no recorded LP exit, and a pool-token burn. |
 
@@ -604,7 +603,7 @@ token, and locked lovelace. The AMM validator enforces:
 
 This is fundamentally different from the marketplace quote pool. The DEX
 derives prices from reserves and the invariant; the marketplace quote pool
-uses external batcher prices and tracks open inventory obligations. The DEX
+uses administrator-approved prices and tracks open inventory obligations. The DEX
 workbench preserves `pool_lovelace` as a fixed buffer for token/token pools;
 for ADA pairs it follows the ADA reserve.
 
@@ -691,7 +690,7 @@ routine documentation/test step; review deployment compatibility afterward.
 - Min-UTxO ADA buffers are part of the exact value checks. A transaction can be
   logically correct and still fail if it does not provide enough ADA for the
   output datum and native assets.
-- The batcher can post prices without on-chain bands or spread limits. Validators
+- The administrator can post prices without on-chain bands or spread limits. Validators
   enforce posted prices, the configured signer, accounting and the reserve floor,
   not valuation quality or off-chain quantity/activity controls.
 

@@ -51,8 +51,8 @@ export default function ProtocolStatistics() {
           const address = tools.validatorToAddress(lucidNetwork, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
           const result = scanOutputs(await lucid.utxosAt(address), (utxo) => {
             if (!utxo.datum) return null; const root = asConstr(tools.Data.from(utxo.datum), "vault");
-            if (root.index !== 0 || root.fields.length !== 8 || typeof root.fields[2] !== "string" || typeof root.fields[3] !== "string" || typeof root.fields[6] !== "bigint") return null;
-            return utxo.assets[root.fields[2] + root.fields[3]] === BigInt(1) ? utxo : null;
+            if (root.index !== 0 || root.fields.length !== 7 || typeof root.fields[1] !== "string" || typeof root.fields[2] !== "string" || typeof root.fields[5] !== "bigint") return null;
+            return utxo.assets[root.fields[1] + root.fields[2]] === BigInt(1) ? utxo : null;
           });
           return { metrics: [{ label: "Open asset vaults", value: String(result.items.length) }], note: `${result.skipped} unreadable outputs skipped.` };
         } },

@@ -24,6 +24,10 @@ The archived oracle pool was not a constant-product AMM. It used authenticated o
 
 ## Archived oracle/registry contract set
 
+### `validators/pool_identity.ak`
+
+New pools require distinct administrator and batcher payment keys. Issuance requires the administrator signature and the initial pool output. Final closure burns the identity under the pool spending rules.
+
 ### `validators/one_shot.ak`
 
 Generic one-shot NFT minting policy.
@@ -182,9 +186,9 @@ suites spend test ADA and require separate approval; emulator tests do not.
 The supported path uses `marketplace_listing_escrow` for direct listings and the
 parameterized `shared_reserve_pool` validator for one reserve per quote asset. Pool
 prices are stored in the reserve datum by exact RWA asset identity as buy and
-sell ratios. The batcher can update these posted prices on-chain; the contracts
+sell ratios. The administrator can update these posted prices on-chain; the contracts
 do not impose a minimum spread. Price updates apply to future acquisitions,
-while each open inventory listing retains its own ask until the batcher reprices
+while each open inventory listing retains its own ask until the administrator reprices
 it.
 
 A direct P2P listing is marked `Direct`: its escrow contains only the listed
@@ -202,7 +206,7 @@ and acquisition cost. Buyers must purchase atomically with the reserve update;
 the payment returns to that reserve and the receipt is burned. The reserve
 datum tracks open listing acquisition cost, current asking value, and listing
 count. The asking value is for reporting; it is not cash or guaranteed revenue.
-The batcher can reprice an open listing on-chain, atomically updating the
+The administrator can reprice an open listing on-chain, atomically updating the
 listing and aggregate asking value while preserving acquisition cost.
 
 LP deposits mint shares against reserve cash plus open inventory acquisition

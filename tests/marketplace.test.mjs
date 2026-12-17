@@ -15,7 +15,8 @@ async function fixture(quote = 'lovelace') {
   const operator = t.generateEmulatorAccount({ lovelace: 2_000_000_000n, [ft]: 1000n, [tokenQuote]: 1_000_000_000n });
   const seller = t.generateEmulatorAccount({ lovelace: 1_000_000_000n, [ft]: 1000n, [tokenQuote]: 1_000_000_000n });
   const outsider = t.generateEmulatorAccount({ lovelace: 1_000_000_000n });
-  const emulator = new t.Emulator([operator, seller, outsider]);
+  const batcher = t.generateEmulatorAccount({ lovelace: 500_000_000n });
+  const emulator = new t.Emulator([operator, seller, outsider, batcher]);
   const lucid = await t.Lucid(emulator, 'Preprod');
   const select = who => lucid.selectWallet.fromSeed(who.seedPhrase);
   const submit = async builder => { const hash = await (await (await builder.complete()).sign.withWallet().complete()).submit(); emulator.awaitBlock(1); return hash; };
@@ -28,10 +29,10 @@ async function fixture(quote = 'lovelace') {
   const pool = script('shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, orderbookAddress)]);
   const poolAddress = t.validatorToAddress('Preprod', pool);
   const lp = script('pool_share_policy.pool_share_policy.mint', [marketAssetData(t, poolToken), t.fromText('LP')]);
-  const inventory = script('pool_inventory_receipt_policy.pool_inventory_receipt_policy.mint', [marketAssetData(t, poolToken), t.fromText('INVENTORY'), key(operator.address)]);
+  const inventory = script('pool_inventory_receipt_policy.pool_inventory_receipt_policy.mint', [marketAssetData(t, poolToken), t.fromText('INVENTORY'), key(batcher.address)]);
   const lpToken = a(t.mintingPolicyToId(lp) + t.fromText('LP')), inventoryToken = a(t.mintingPolicyToId(inventory) + t.fromText('INVENTORY'));
   const prices = [{ asset: a(ft), buy: { numerator: 1_000_000n, denominator: 3n }, sell: { numerator: 2_000_000n, denominator: 3n } }];
-  const datum = c([key(operator.address), key(operator.address), marketAssetData(t, poolToken), marketAssetData(t, lpToken), marketAssetData(t, inventoryToken), marketAssetData(t, a(quote)), prices.map(p => c([marketAssetData(t, p.asset), c([p.buy.numerator, p.buy.denominator]), c([p.sell.numerator, p.sell.denominator])])), 0n, 10_000_000n, c([]), 0n, 0n, 0n, c([], 1)]);
+  const datum = c([key(operator.address), key(batcher.address), marketAssetData(t, poolToken), marketAssetData(t, lpToken), marketAssetData(t, inventoryToken), marketAssetData(t, a(quote)), prices.map(p => c([marketAssetData(t, p.asset), c([p.buy.numerator, p.buy.denominator]), c([p.sell.numerator, p.sell.denominator])])), 0n, 10_000_000n, c([]), 0n, 0n, 0n, c([], 1)]);
   await submit(lucid.newTx().mintAssets({ [marketUnit(poolToken)]: 1n }).attach.MintingPolicy(identity).pay.ToContract(poolAddress, { kind: 'inline', value: t.Data.to(datum) }, { lovelace: quote === 'lovelace' ? 20_000_000n : 5_000_000n, ...(quote === 'lovelace' ? {} : { [quote]: 20_000_000n }), [marketUnit(poolToken)]: 1n }));
   // Keep real ledger transaction-size/execution limits: use reference scripts.
   for (const reference of [orderbook, pool, lp, inventory]) await submit(lucid.newTx().pay.ToAddressWithData(operator.address, { kind: 'inline', value: t.Data.to(0n) }, { lovelace: 80_000_000n }, reference));
@@ -47,7 +48,7 @@ async function fixture(quote = 'lovelace') {
     await submit(lucid.newTx().pay.ToContract(orderbookAddress, { kind: 'inline', value: t.Data.to(listingDatum(t, listing)) }, { lovelace: 3_000_000n, [ft]: qty }));
     return (await listings()).find(l => l.settlement.kind === kind);
   };
-  return { lucid, emulator, operator, seller, outsider, scripts, select, submit, readPool, listings, act, create, prices, poolToken, lpToken, quote };
+  return { lucid, emulator, operator, seller, outsider, batcher, scripts, select, submit, readPool, listings, act, create, prices, poolToken, lpToken, quote };
 }
 
 test('settlement constructors are strict: InstantSell is 1, inventory is 2', () => {
@@ -94,13 +95,23 @@ for (const quote of ['lovelace', tokenQuote]) test('compiled Marketplace lifecyc
   await f.act(f.seller, { kind: 'cancel', listing: (await f.listings())[0] });
   const request = await f.create();
   assert.throws(() => buildMarketAction(f.lucid, t, f.scripts, f.outsider.address, { kind: 'acquire', listing: request }, pool), /batcher/);
-  await f.act(f.operator, { kind: 'acquire', listing: request });
+  await assert.rejects(f.act(f.operator, { kind: 'acquire', listing: request }), /batcher/);
+  await f.act(f.batcher, { kind: 'acquire', listing: request });
   pool = await f.readPool(); assert.equal(pool.cost, 1_000_000n); assert.equal(pool.inventory, 2_000_000n); assert.equal(pool.count, 1n);
   const oldSupply = pool.supply, equity = pool.cash + pool.cost;
   await f.act(f.operator, { kind: 'deposit', amount: 7_000_000n });
   assert.equal((await f.readPool()).supply, oldSupply + 7_000_000n * oldSupply / equity);
   await f.act(f.operator, { kind: 'withdraw', burned: 1_000_000n, acceptZero: false });
   let listing = (await f.listings())[0];
+  await assert.rejects(f.act(f.batcher, { kind: 'prices', prices: [] }), /administrator/);
+  await assert.rejects(f.act(f.batcher, { kind: 'reprice', listing, price: 1n }), /administrator/);
+  await assert.rejects(f.act(f.batcher, { kind: 'configure', minimum: 0n, paused: true }), /administrator/);
+  // A forged client-side role cannot authorize repricing on chain.
+  const beforeReprice = await f.readPool();
+  f.select(f.batcher);
+  const forged = buildMarketAction(f.lucid, t, f.scripts, f.batcher.address,
+    { kind: 'reprice', listing, price: 1n }, { ...beforeReprice, admin: beforeReprice.batcher });
+  await assert.rejects(() => f.submit(forged));
   await f.act(f.operator, { kind: 'reprice', listing, price: 4_000_000n });
   pool = await f.readPool(); assert.equal(pool.cost, 1_000_000n); assert.equal(pool.inventory, 4_000_000n);
   await f.act(f.seller, { kind: 'buy', listing: (await f.listings())[0] });
@@ -118,7 +129,7 @@ for (const quote of ['lovelace', tokenQuote]) test('compiled Marketplace lifecyc
   await f.act(f.operator, { kind: 'withdraw', burned: 1n, acceptZero: true });
   await f.act(f.seller, { kind: 'topup', amount: 1_000_000n });
   await f.act(f.operator, { kind: 'configure', minimum: 10_000_000n, paused: false });
-  await f.act(f.operator, { kind: 'acquire', listing: await f.create() });
+  await f.act(f.batcher, { kind: 'acquire', listing: await f.create() });
   pool = await f.readPool();
   assert.throws(() => buildMarketAction(f.lucid, t, { ...f.scripts, identity: undefined }, f.operator.address, { kind: 'withdraw', burned: pool.supply, acceptZero: true }, pool), /identity policy/);
   // The exiting LP is not the batcher: receipt burning must not require that role.
@@ -132,7 +143,7 @@ for (const quote of ['lovelace', tokenQuote]) test('compiled Marketplace lifecyc
 });
 test('compiled pool rejects unauthorized price updates and forged accounting', async () => {
   const f = await fixture(), pool = await f.readPool();
-  for (const [who, changes] of [[f.outsider, { prices: [] }], [f.operator, { cost: 1n }]]) {
+  for (const [who, changes] of [[f.batcher, { prices: [] }], [f.outsider, { prices: [] }], [f.operator, { cost: 1n }]]) {
     f.select(who);
     const next = nextPool(t, pool, changes);
     const malicious = f.lucid.newTx().readFrom(f.scripts.references)

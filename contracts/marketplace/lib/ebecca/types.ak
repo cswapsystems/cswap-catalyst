@@ -194,7 +194,7 @@ pub type QuotePoolDatum {
   lp_token: AssetClass,
   inventory_token: AssetClass,
   quote_asset: AssetClass,
-  // Batcher's on-chain fixed buy and sell prices, keyed by exact asset ID.
+  // Administrator's on-chain fixed buy and sell prices, keyed by exact asset ID.
   prices: List<PoolAssetPrice>,
   total_lp_supply: Int,
   min_cash_reserve: Int,

@@ -293,6 +293,7 @@ validator shared_reserve_pool(orderbook_address: Address) {
     tx: Transaction,
   ) {
     expect Some(pool) = datum
+    expect pool.admin != pool.batcher
     expect Some(own_input) = tx.inputs |> find_input(own_ref)
     let pool_address = own_input.output.address
     let pool_token_is_held = own_input.output.value |> has_one(pool.pool_token)
@@ -663,7 +664,7 @@ validator shared_reserve_pool(orderbook_address: Address) {
           pool_token_is_held,
           !pool.paused,
           pool.closing == None,
-          signed(tx, pool.batcher),
+          signed(tx, pool.admin),
           inventory_listing_is_bound(current_listing, pool, pool_address),
           listing_pool_token == pool.pool_token,
           acquisition_cost > 0,
@@ -700,7 +701,7 @@ validator shared_reserve_pool(orderbook_address: Address) {
         and {
           pool_token_is_held,
           pool.closing == None,
-          signed(tx, pool.batcher),
+          signed(tx, pool.admin),
           minted(tx, pool.inventory_token) == 0,
           minted(tx, pool.lp_token) == 0,
           identity_unchanged(pool, next),
@@ -811,7 +812,7 @@ fn reg_ref(index: Int) -> OutputReference {
 
 fn reg_pool(inventory_count: Int) -> QuotePoolDatum {
   QuotePoolDatum {
-    admin: reg_batcher,
+    admin: #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     batcher: reg_batcher,
     pool_token: reg_pool_token,
     lp_token: AssetClass {
@@ -921,4 +922,10 @@ test inventory_sale_accepts_single_listing() {
 test inventory_sale_rejects_several_pool_listings() fail {
   let (pool, next, tx) = reg_sale(2)
   shared_reserve_pool.spend(reg_orderbook_address, Some(pool), InventorySale { buyer: reg_buyer, next }, reg_ref(0), tx)
+}
+
+test identical_roles_rejected() fail {
+  let (pool, next, tx) = reg_sale(1)
+  let invalid = QuotePoolDatum { ..pool, admin: pool.batcher }
+  shared_reserve_pool.spend(reg_orderbook_address, Some(invalid), InventorySale { buyer: reg_buyer, next }, reg_ref(0), tx)
 }

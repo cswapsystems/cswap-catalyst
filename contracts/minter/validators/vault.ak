@@ -9,11 +9,8 @@ use cardano/transaction.{Input, OutputReference, Transaction, Output, NoDatum, f
 
 // Datum for the vault UTxO that holds a single NFT and tracks its fractions.
 pub type VaultDatum {
-  // Original owner receives the NFT during an approved partial recovery.
   owner: address.Address,
 
-  // Team key hash that authorizes emergency recovery when fractions are lost.
-  recovery_admin: VerificationKeyHash,
 
   // The NFT locked in this vault UTxO
   nft_policy: PolicyId,
@@ -30,12 +27,8 @@ pub type VaultDatum {
   seed: OutputReference,
 }
 
-// A normal withdrawal burns the full supply. Emergency recovery burns the
-// claimant's available fractions, requires the team key, and returns the NFT
-// only to the original owner recorded at fractionalization time.
 pub type VaultRedeemer {
   Withdraw
-  EmergencyRecover { fractions_burned: Int }
 }
 
 // ---- helpers
@@ -62,28 +55,6 @@ fn nft_paid_to_pubkey(self: Transaction, d: VaultDatum) -> Bool {
   })
 }
 
-fn nft_paid_to_owner(self: Transaction, d: VaultDatum) -> Bool {
-  list.any(self.outputs, fn(o) {
-    o.address == d.owner && has_nft(o.value, d.nft_policy, d.nft_name)
-  })
-}
-
-fn signed_by(self: Transaction, admin: VerificationKeyHash) -> Bool {
-  list.has(self.extra_signatories, admin)
-}
-
-fn emergency_recovery_is_valid(
-  self: Transaction,
-  d: VaultDatum,
-  fractions_burned: Int,
-) -> Bool {
-  fractions_burned > 0
-    && fractions_burned < d.total_fractions
-    && signed_by(self, d.recovery_admin)
-    && self.mint == from_asset(d.ft_policy, d.ft_name, -fractions_burned)
-    && nft_paid_to_owner(self, d)
-}
-
 // ---- validator
 
 validator vault {
@@ -102,8 +73,6 @@ validator vault {
       Withdraw ->
         burns_exactly_all_fractions(self, d)
           && nft_paid_to_pubkey(self, d)
-      EmergencyRecover { fractions_burned } ->
-        emergency_recovery_is_valid(self, d, fractions_burned)
     }
   }
 }
@@ -160,7 +129,6 @@ fn vault_value() -> Value {
 fn datum(total: Int) -> VaultDatum {
   VaultDatum {
     owner: pubkey_address(),
-    recovery_admin: admin,
     nft_policy,
     nft_name,
     ft_policy,
@@ -245,31 +213,11 @@ test withdraw_fails_extra_mint_returns_false() {
   vault.spend(Some(d), Withdraw, vault_ref, tx) == False
 }
 
-test emergency_recovery_ok() {
+test partial_burn_rejected_even_with_admin_signature() {
   let d = datum(1_000)
   let input = mk_input(vault_value(), d)
   let output = Output { address: pubkey_address(), value: vault_value(), datum: NoDatum, reference_script: None }
   let tx = mk_tx([input], [output], from_asset(ft_policy, ft_name, -600), [admin])
 
-  vault.spend(Some(d), EmergencyRecover { fractions_burned: 600 }, vault_ref, tx)
-}
-
-test emergency_recovery_fails_without_team_signature() {
-  let d = datum(1_000)
-  let input = mk_input(vault_value(), d)
-  let output = Output { address: pubkey_address(), value: vault_value(), datum: NoDatum, reference_script: None }
-  let tx = mk_tx([input], [output], from_asset(ft_policy, ft_name, -600), [])
-
-  vault.spend(Some(d), EmergencyRecover { fractions_burned: 600 }, vault_ref, tx)
-    == False
-}
-
-test emergency_recovery_rejects_full_supply() {
-  let d = datum(1_000)
-  let input = mk_input(vault_value(), d)
-  let output = Output { address: pubkey_address(), value: vault_value(), datum: NoDatum, reference_script: None }
-  let tx = mk_tx([input], [output], from_asset(ft_policy, ft_name, -1_000), [admin])
-
-  vault.spend(Some(d), EmergencyRecover { fractions_burned: 1_000 }, vault_ref, tx)
-    == False
+  !vault.spend(Some(d), Withdraw, vault_ref, tx)
 }

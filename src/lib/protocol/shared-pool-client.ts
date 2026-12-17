@@ -26,6 +26,7 @@ export async function readSharedPool(lucid: LucidEvolution, tools: Tools) {
   const utxo = await lucid.utxoByUnit(marketplaceDeployment.pool.token);
   if (!utxo || utxo.address !== marketplacePoolAddress) throw new Error("Shared-pool identity is not at its configured address.");
   const pool = decodeSharedPool(tools, utxo);
+  if (pool.admin !== marketplaceDeployment.team || pool.batcher !== marketplaceDeployment.batcher) throw new Error("Pool signing roles differ from the deployment manifest.");
   if (marketUnit(pool.poolToken) !== marketplaceDeployment.pool.token || pool.lpUnit !== marketplaceDeployment.pool.lpToken || marketUnit(pool.inventoryToken) !== marketplaceDeployment.pool.inventoryToken) throw new Error("Shared-pool identities differ from the deployment manifest.");
   const [lpCode, inventoryCode] = await Promise.all([marketplaceCode("pool_share_policy.pool_share_policy.mint"), marketplaceCode("pool_inventory_receipt_policy.pool_inventory_receipt_policy.mint")]);
   const lp: Script = { type: "PlutusV3", script: tools.applyParamsToScript(lpCode, [marketAssetData(tools, pool.poolToken), pool.lpToken.assetName]) };
@@ -40,12 +41,12 @@ export async function readSharedPool(lucid: LucidEvolution, tools: Tools) {
   scripts.references = outputs;
   return { ...pool, script, scripts };
 }
-// Final exit burns the pool identity, so it needs the burn-capable one_shot
+// Final exit burns the pool identity, so it needs the burn-capable pool_identity
 // rebuilt from the manifest's seed. Older deployments record no seed and stay gated.
 async function poolIdentity(tools: Tools, token: MarketAsset): Promise<MarketScripts["identity"]> {
   const seed = (marketplaceDeployment.pool as { identitySeed?: { txHash: string; outputIndex: number } }).identitySeed;
   if (!seed) return undefined;
-  const script: Script = { type: "PlutusV3", script: tools.applyParamsToScript(await marketplaceCode("one_shot.one_shot.mint"), [new tools.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), token.assetName]) };
+  const script: Script = { type: "PlutusV3", script: tools.applyParamsToScript(await marketplaceCode("pool_identity.pool_identity.mint"), [new tools.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), token.assetName, addressData(tools, marketplacePoolAddress), marketplaceDeployment.team, marketplaceDeployment.batcher]) };
   return tools.mintingPolicyToId(script) === token.policyId ? { script, redeemer: tools.Data.to(new tools.Constr(0, [])) } : undefined;
 }
 export async function assertMarketWallet(lucid: LucidEvolution, address: string) {

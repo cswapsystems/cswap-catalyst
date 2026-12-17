@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import * as t from '@lucid-evolution/lucid';
-import { assertDeployment, bootstrapBuilder, freshDeployment, initialPoolDatum, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
+import { assertDeployment, bootstrapBuilder, freshDeployment, initialPoolDatum, poolIdentityScript, referenceNames, referenceOutput } from '../scripts/lib/marketplace-deployment.mjs';
 import { journaledSubmit } from '../scripts/marketplace-preprod.mjs';
 import { buildMarketAction, decodeSharedPool } from '../src/lib/marketplace.ts';
 const blueprint = JSON.parse(await readFile(new URL('../contracts/marketplace/plutus.json', import.meta.url), 'utf8'));
@@ -14,18 +14,30 @@ test('fresh deployment uses real one-shot identities, preserves registry entries
   const emulator = new t.Emulator([account]), lucid = await t.Lucid(emulator, 'Preprod');
   lucid.selectWallet.fromSeed(account.seedPhrase);
   const team = t.getAddressDetails(account.address).paymentCredential.hash;
-  const old = { ...previous, team, batcher: team, registry: { ...previous.registry, issuer: team } };
+  const old = { ...previous, team, batcher: "ab".repeat(28), registry: { ...previous.registry, issuer: team } };
   const snapshot = { txHash: 'ab'.repeat(32), outputIndex: 0, address: old.registry.address,
     assets: { lovelace: 5_000_000n, [old.registry.token]: 1n },
     datum: t.Data.to(new t.Constr(0, [7n, [new t.Constr(0, ['cd'.repeat(28), '01'])]])) };
   const [seed] = await lucid.wallet().getUtxos();
   assert.throws(() => freshDeployment(code, old, seed, 'ff'.repeat(28), snapshot), /Team wallet/);
   assert.throws(() => freshDeployment(code, old, seed, team), /Registry blueprint/);
+  assert.throws(() => freshDeployment(code, old, seed, team, snapshot, team), /distinct/);
   const f = freshDeployment(code, old, seed, team, snapshot);
   assert.equal(f.deployment.registry.initialDatum, snapshot.datum);
   assert.equal(f.deployment.supersedes, old);
   assert.equal(t.Data.from(initialPoolDatum(f.deployment)).fields.length, 14);
   const submit = async builder => { const signed = await (await builder.complete()).sign.withWallet().complete(); await signed.submit(); emulator.awaitBlock(1); };
+  // Bypass the builder's role checks and try to issue a same-key pool.
+  const invalidPolicy = poolIdentityScript(code, seed, f.deployment.pool.token.slice(56), team, team);
+  const invalidUnit = t.mintingPolicyToId(invalidPolicy) + f.deployment.pool.token.slice(56);
+  const invalidDatum = t.Data.from(initialPoolDatum(f.deployment));
+  invalidDatum.fields[1] = team;
+  invalidDatum.fields[2].fields[0] = invalidUnit.slice(0, 56);
+  await assert.rejects(() => lucid.newTx().collectFrom([seed]).addSignerKey(team)
+    .mintAssets({ [invalidUnit]: 1n }, t.Data.to(new t.Constr(0, [])))
+    .attach.MintingPolicy(invalidPolicy)
+    .pay.ToContract(f.deployment.pool.address, { kind: 'inline', value: t.Data.to(invalidDatum) },
+      { lovelace: 20_000_000n, [invalidUnit]: 1n }).complete());
   await submit(bootstrapBuilder(lucid, f.deployment, f.identity, seed, f.registryIdentity));
   const registry = await lucid.utxoByUnit(f.deployment.registry.token);
   assert.equal(registry.datum, snapshot.datum);

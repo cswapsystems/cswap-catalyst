@@ -31,7 +31,7 @@ export default function PriceBookPanel() {
       try { setRegistry(await readRegistry(lucid)); }
       catch (cause) { setRegistryError(cause instanceof Error ? cause.message : "Approved assets unavailable."); }
       const credential = tools.getAddressDetails(address).paymentCredential;
-      setAuthorized(credential?.type === "Key" && credential.hash === current.batcher);
+      setAuthorized(credential?.type === "Key" && credential.hash === current.admin);
       setInventory(await readInventory(lucid, tools, current));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "On-chain prices unavailable."); }
     finally { setLoading(false); }
@@ -80,6 +80,7 @@ export default function PriceBookPanel() {
       {registryError && <p role="alert">Approved-asset registry unavailable: {registryError}. New price entries are disabled until it can be read.</p>}
       {pool.closing && <p role="status">Closing: price updates and new acquisitions disabled.</p>}
       {dirty && <p role="status">Draft only — these prices are not live until the on-chain update confirms. Live pool snapshot: <code>{pool.utxo.txHash}#{pool.utxo.outputIndex}</code>.</p>}
+      {!authorized && <p role="status">Only the pool administrator can publish prices or change inventory asks.</p>}
       <h3>Posted asset prices</h3>
       {prices.map((price) => {
         const unit = marketUnit(price.asset), approved = registry?.entries.includes(unit) ?? false;

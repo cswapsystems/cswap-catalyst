@@ -1,5 +1,5 @@
 use aiken/collection/list
-use aiken/crypto.{VerificationKeyHash, ScriptHash}
+use aiken/crypto.{ScriptHash}
 use cardano/address
 use cardano/assets
 use cardano/assets.{AssetName, PolicyId, Value, from_asset}
@@ -8,7 +8,6 @@ use cardano/transaction.{Input, OutputReference, Transaction, Output, NoDatum, I
 
 pub type VaultDatum {
   owner: address.Address,
-  recovery_admin: VerificationKeyHash,
   nft_policy: PolicyId,
   nft_name: AssetName,
   ft_policy: PolicyId,
@@ -17,7 +16,7 @@ pub type VaultDatum {
   seed: OutputReference,
 }
 
-// One-shot mint for the full fraction supply; later burns are allowed.
+// One-shot mint for the full fraction supply; burns require the matching vault input.
 pub type FtRedeemer {
   Mint { total_fractions: Int, ft_name: AssetName }
   Burn { ft_name: AssetName }
@@ -35,6 +34,8 @@ fn has_matching_vault_output(
   ft_name: AssetName,
   total_fractions: Int,
   seed: OutputReference,
+  original_policy: PolicyId,
+  original_name: AssetName,
 ) -> Bool {
   list.any(tx.outputs, fn(o) {
     when o.datum is {
@@ -44,6 +45,8 @@ fn has_matching_vault_output(
           && d.ft_name == ft_name
           && d.total_fractions == total_fractions
           && d.seed == seed
+          && d.nft_policy == original_policy
+          && d.nft_name == original_name
           && assets.quantity_of(o.value, d.nft_policy, d.nft_name) == 1
           && when o.address.payment_credential is {
             address.Script(script_hash) -> script_hash == vault_script
@@ -55,11 +58,19 @@ fn has_matching_vault_output(
   })
 }
 
-validator ft_oneshot(seed: OutputReference, vault_script: ScriptHash) {
+// Commit the original asset and supply in the policy. A lookalike datum
+// at the public vault address must never authorize a smaller burn.
+validator ft_oneshot(
+  seed: OutputReference,
+  vault_script: ScriptHash,
+  original_policy: PolicyId,
+  original_name: AssetName,
+  supply: Int,
+) {
   mint(redeemer: FtRedeemer, policy_id: PolicyId, self: Transaction) {
     when redeemer is {
       Mint { total_fractions, ft_name } ->
-        total_fractions > 0
+        supply > 0 && total_fractions == supply && original_policy != #""
           && has_input(self, seed)
           && self.mint == from_asset(policy_id, ft_name, total_fractions)
           && has_matching_vault_output(
@@ -69,10 +80,30 @@ validator ft_oneshot(seed: OutputReference, vault_script: ScriptHash) {
             ft_name,
             total_fractions,
             seed,
+            original_policy,
+            original_name,
           )
 
-      // Any negative mint for the FT is treated as a burn.
-      Burn { ft_name } -> assets.quantity_of(self.mint, policy_id, ft_name) < 0
+      Burn { ft_name } ->
+        supply > 0
+          && self.mint == from_asset(policy_id, ft_name, -supply)
+          && list.any(self.inputs, fn(input) {
+            let o = input.output
+            when o.address.payment_credential is {
+              address.Script(hash) ->
+                hash == vault_script && when o.datum is {
+                  InlineDatum(raw) -> {
+                    expect d: VaultDatum = raw
+                    d.ft_policy == policy_id && d.ft_name == ft_name
+                      && d.total_fractions == supply && d.seed == seed
+                      && d.nft_policy == original_policy && d.nft_name == original_name
+                      && assets.quantity_of(o.value, original_policy, original_name) == 1
+                  }
+                  _ -> False
+                }
+              _ -> False
+            }
+          })
     }
   }
 
@@ -94,8 +125,6 @@ const nft_policy: PolicyId =
 const ft_name: AssetName = "FT"
 const nft_name: AssetName = "NFT"
 
-const admin: VerificationKeyHash =
-  #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 const vault_script_hash: ScriptHash =
   #"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
@@ -130,7 +159,6 @@ fn mk_vault_datum_with_seed(
 ) -> VaultDatum {
   VaultDatum {
     owner: dummy_address(),
-    recovery_admin: admin,
     nft_policy,
     nft_name,
     ft_policy: policy_id,
@@ -188,6 +216,7 @@ test mint_ok() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -201,6 +230,7 @@ test mint_fails_without_seed_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -224,6 +254,7 @@ test mint_fails_seed_mismatch_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -238,6 +269,7 @@ test mint_fails_wrong_amount_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -259,6 +291,7 @@ test mint_fails_without_vault_nft_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -273,6 +306,7 @@ test mint_fails_datum_supply_mismatch_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     vault_script_hash,
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -287,6 +321,7 @@ test mint_fails_wrong_vault_script_hash_returns_false() {
   ft_oneshot.mint(
     seed_ref,
     #"efefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+    nft_policy, nft_name, 1_000,
     Mint { total_fractions: 1_000, ft_name },
     policy_id,
     tx,
@@ -294,17 +329,18 @@ test mint_fails_wrong_vault_script_hash_returns_false() {
     == False
 }
 
-test burn_ok() {
-  let mint_value = from_asset(policy_id, ft_name, -10)
-  let tx = mk_tx([], [], mint_value)
-
-  ft_oneshot.mint(seed_ref, vault_script_hash, Burn { ft_name }, policy_id, tx)
+fn burn(inputs: List<Input>, amount: Int) -> Bool {
+  let tx = mk_tx(inputs, [], from_asset(policy_id, ft_name, amount))
+  ft_oneshot.mint(seed_ref, vault_script_hash, nft_policy, nft_name, 1_000, Burn { ft_name }, policy_id, tx)
 }
 
-test burn_fails_with_positive_mint_returns_false() {
-  let mint_value = from_asset(policy_id, ft_name, 10)
-  let tx = mk_tx([], [], mint_value)
-
-  ft_oneshot.mint(seed_ref, vault_script_hash, Burn { ft_name }, policy_id, tx)
-    == False
+fn locked(total: Int) -> Input {
+  Input { output_reference: OutputReference { ..seed_ref, output_index: 1 }, output: vault_output(total) }
 }
+
+test full_burn_with_vault() { burn([locked(1_000)], -1_000) }
+test standalone_burn_rejected() { !burn([], -1_000) }
+test partial_burn_rejected() { !burn([locked(1_000)], -999) }
+test spoofed_supply_rejected() { !burn([locked(10)], -10) }
+test wrong_vault_rejected() { !burn([mk_input(seed_ref)], -1_000) }
+test positive_burn_rejected() { !burn([locked(1_000)], 1_000) }

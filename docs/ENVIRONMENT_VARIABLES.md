@@ -19,7 +19,8 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | `WALLET_MEMORY_TABLE_NAME` | For backend wallet history | Server only | Separate DynamoDB table used by `/api/wallet-memory`. The wallet picker still works without it. See [recent wallet memory](WALLET_MEMORY.md). |
 | `WALLET_MEMORY_COOKIE_SECRET` | For backend wallet history | Server only | Stable random secret of at least 32 characters that signs anonymous browser cookies. Never use a `NEXT_PUBLIC_` prefix. |
 | `AWS_REGION` | For local DynamoDB access | Server only | Region of the wallet-memory table when running locally with AWS credentials. Hosted AWS runtimes normally supply this automatically. |
-| `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Team payment-key hash used by recovery and shared-pool controls. The committed Preprod marketplace manifest supplies the default. |
+| `PREPROD_BATCHER_KEY_HASH` | For deployment | Preprod CLI | Public 56-character hex payment key hash, distinct from the administrator. |
+| `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Administrator payment key hash for operator access. The committed Preprod marketplace manifest supplies the default. |
 | `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
 | `NEXT_PUBLIC_QUOTE_POOL_ADDRESS` | No | Browser | Local shared quote-pool address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
 | `NEXT_PUBLIC_ASSET_REGISTRY_TOKEN` | No | Browser | Local registry identity-token override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |

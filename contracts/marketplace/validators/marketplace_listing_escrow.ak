@@ -488,7 +488,7 @@ validator marketplace_listing_escrow {
           pool.inventory_token == inventory_token,
           pool.batcher == listing.seller_key,
           listing.seller == pool_input.output.address,
-          signed(tx, pool.batcher),
+          signed(tx, pool.admin),
           next.settlement == listing.settlement,
           next.seller == listing.seller,
           next.seller_key == listing.seller_key,

@@ -75,6 +75,7 @@ export function decodeSharedPool(tools: Tools, utxo: UTxO): SharedPool {
   else { const exit = node(node(option, 1).fields[0], 2).fields; closing = { recipient: marketAddress(tools, exit[0]), key: hash(exit[1]) }; if (tools.getAddressDetails(closing.recipient).paymentCredential?.type !== "Key" || tools.getAddressDetails(closing.recipient).paymentCredential?.hash !== closing.key) fail("closing LP binding"); }
   const quote = marketAsset(f[5]), lpToken = marketAsset(f[3]), poolToken = marketAsset(f[2]), inventoryToken = marketAsset(f[4]);
   if (!poolToken.policyId || !lpToken.policyId || !inventoryToken.policyId || new Set([poolToken, lpToken, inventoryToken, quote].map(marketUnit)).size !== 4 || utxo.assets[marketUnit(poolToken)] !== BigInt(1)) fail("pool identities");
+  if (hash(f[0]) === hash(f[1])) fail("administrator and batcher must differ");
   const supply = integer(f[7], "LP supply"); if (closing && supply !== BigInt(0)) fail("closing supply");
   return { utxo, raw, admin: hash(f[0]), batcher: hash(f[1]), poolToken, lpToken, inventoryToken, quote, prices, supply, minimum: integer(f[8], "protected reserve"), paused: flag.index === 1, cost: integer(f[10], "inventory cost"), inventory: integer(f[11], "inventory ask"), count: integer(f[12], "inventory count"), closing, cash: utxo.assets[marketUnit(quote)] || BigInt(0), lpUnit: marketUnit(lpToken) };
 }
@@ -190,7 +191,7 @@ export function buildMarketAction(lucid: LucidEvolution, tools: Tools, scripts: 
   }
   if (action.kind === "reprice") {
     bound(action.listing, pool);
-    if (signer !== pool.batcher || pool.paused || pool.closing || action.price <= BigInt(0)) throw new Error("Repricing requires the batcher, a live pool and a positive ask.");
+    if (signer !== pool.admin || pool.paused || pool.closing || action.price <= BigInt(0)) throw new Error("Repricing requires the administrator, a live pool and a positive ask.");
     const nextListing = listingDatum(tools, { ...action.listing, price: action.price });
     const next = nextPool(tools, pool, { inventory: pool.inventory - action.listing.price + action.price });
     consumeListing(action.listing, c(4, [nextListing])); continuePool(pool, c(8, [nextListing, next]), next);
@@ -230,7 +231,7 @@ export function buildMarketAction(lucid: LucidEvolution, tools: Tools, scripts: 
   }
   if (pool.closing) throw new Error("Configuration changes are disabled during exit.");
   if (action.kind === "prices") {
-    if (signer !== pool.batcher) throw new Error("Only the batcher can post prices.");
+    if (signer !== pool.admin) throw new Error("Only the administrator can post prices.");
     const next = nextPool(tools, pool, { prices: action.prices });
     decodeSharedPool(tools, { ...pool.utxo, datum: data(next) });
     continuePool(pool, c(9, [next]), next);

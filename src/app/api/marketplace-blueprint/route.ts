@@ -9,7 +9,7 @@ const allowed = new Set([
   "shared_reserve_pool.shared_reserve_pool.spend",
   "pool_share_policy.pool_share_policy.mint",
   "pool_inventory_receipt_policy.pool_inventory_receipt_policy.mint",
-  "one_shot.one_shot.mint",
+  "pool_identity.pool_identity.mint",
 ]);
 
 export async function GET(request: Request) {

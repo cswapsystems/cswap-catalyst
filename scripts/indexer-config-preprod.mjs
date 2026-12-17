@@ -15,8 +15,13 @@ export async function preprodWatchedAddresses() {
   if (!vault) throw new Error('Vault validator is missing.');
   const watched = [
     { kind: 'registry', address: marketplace.registry.address, token: marketplace.registry.token },
+    // Keep the prior live site observable while testing the new deployment.
+    { kind: 'orderbook', address: marketplace.supersedes.orderbookAddress },
+    { kind: 'quote-pool', address: marketplace.supersedes.pool.address },
     { kind: 'orderbook', address: marketplace.orderbookAddress },
     { kind: 'quote-pool', address: marketplace.pool.address },
+    // Continue observing original eight-field Preprod vaults after the transition.
+    { kind: 'vault', address: 'addr_test1wz96ux27ax6qqcmmhd3em60p386l809k7quxf6wt39t6shqvvuevh' },
     { kind: 'vault', address: validatorToAddress('Preprod', { type: 'PlutusV3', script: vault.compiledCode }) },
     { kind: 'dex-factory', address: dex.factoryAddress },
     { kind: 'dex-pool', address: dex.ammAddress },

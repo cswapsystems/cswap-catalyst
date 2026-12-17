@@ -16,7 +16,8 @@ The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) records t
 | Original assets and fractions | `contracts/minter/validators/vault.ak` | Holds the original asset while fractions circulate; releases it only on complete combination | Used by My Assets fractionalize/combine flows. |
 | Asset registry | `contracts/marketplace/validators/asset_registry.ak` | Team-managed approved asset registry | Current request-enabled registry was reused unchanged. |
 | Asset registry | `contracts/marketplace/validators/asset_registry_request.ak` | Permissionless request UTxO consumed by Team approval/rejection | Derived from the configured request-enabled registry identities. |
-| Shared pool | `contracts/marketplace/validators/one_shot.ak` | One-shot identity NFT policy for registry and pool state | Used by marketplace deployment scripts. |
+| Shared pool | `contracts/marketplace/validators/one_shot.ak` | Registry identity policy | Used for registry initialization. |
+| Shared pool | `contracts/marketplace/validators/pool_identity.ak` | Pool identity issuance and burn | Binds the pool address and distinct administrator and batcher keys. |
 | Shared pool | `contracts/marketplace/validators/shared_reserve_pool.ak` | Shared quote-asset reserve, LP accounting, and pool inventory state | Used by reserve and Team flows. |
 | Shared pool | `contracts/marketplace/validators/pool_share_policy.ak` | Shared-pool ownership-share mint/burn policy | Used with `shared_reserve_pool`. |
 | Shared pool | `contracts/marketplace/validators/pool_inventory_receipt_policy.ak` | Receipt policy for pool-owned inventory | Used for batcher acquisition, public sale, and LP wind-down. |

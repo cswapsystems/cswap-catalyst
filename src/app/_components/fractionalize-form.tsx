@@ -1,15 +1,16 @@
 "use client";
 import { lucidNetwork } from "@/lib/cardano-network";
 
+import { decodeCardanoAddress } from "@/lib/address-codec";
 import { useEffect, useState } from "react";
 import { useWallet } from "./wallet-context";
 import { assertWalletSession } from "@/lib/wallet-guard";
 import { assetDisplayName, cachedAssetName, loadAssetNames } from "@/lib/asset-display-name";
 
 type WalletUtxo = { amount?: Array<{ unit?: string; quantity?: string }> };
-type WalletAsset = { unit: string; quantity: string; name: string; fractionUnit?: string; requiredFractions?: string; owner?: string; recoveryAdmin?: string };
-type Blueprint = { ftCompiledCode?: string; vaultCompiledCode?: string; recoveryAdmin?: string };
-type FractionalizeMode = "split" | "combine" | "recover";
+type WalletAsset = { unit: string; quantity: string; name: string; fractionUnit?: string; requiredFractions?: string; owner?: string };
+type Blueprint = { ftCompiledCode?: string; vaultCompiledCode?: string };
+type FractionalizeMode = "split" | "combine";
 
 function decodeAssetName(unit: string) {
   const hex = unit.slice(56);
@@ -62,32 +63,20 @@ function asConstr(value: unknown, label: string): DataConstr {
   return { index: candidate.index, fields: candidate.fields };
 }
 
-type VaultSnapshot = { nftUnit: string; ftPolicy: string; ftName: string; totalFractions: bigint; seed: unknown; ownerData: unknown; owner: string; recoveryAdmin: string };
+type VaultSnapshot = { nftUnit: string; ftPolicy: string; ftName: string; totalFractions: bigint; seed: unknown; owner: string };
 
 function decodeVaultDatum(value: unknown, tools: typeof import("@lucid-evolution/lucid")): VaultSnapshot {
   const root = asConstr(value, "vault");
-  if (root.index !== 0 || root.fields.length !== 8 || typeof root.fields[1] !== "string" || typeof root.fields[2] !== "string" || typeof root.fields[3] !== "string" || typeof root.fields[4] !== "string" || typeof root.fields[5] !== "string" || typeof root.fields[6] !== "bigint") throw new Error("Malformed vault datum.");
-  const addressRoot = asConstr(root.fields[0], "vault owner");
-  const credential = asConstr(addressRoot.fields[0], "owner credential");
-  if (credential.fields.length !== 1 || typeof credential.fields[0] !== "string") throw new Error("Malformed vault owner credential.");
-  const payment = { type: credential.index === 0 ? "Key" as const : "Script" as const, hash: credential.fields[0] };
-  let owner: string;
-  if (addressRoot.fields[1] === null) owner = tools.credentialToAddress(lucidNetwork, payment);
-  else {
-    const stake = asConstr(addressRoot.fields[1], "owner stake option");
-    const stakeCredential = asConstr(stake.fields[0], "owner stake credential");
-    const stakeCredentialHash = asConstr(stakeCredential.fields[0], "owner stake credential hash");
-    if (stakeCredentialHash.fields.length !== 1 || typeof stakeCredentialHash.fields[0] !== "string") throw new Error("Malformed owner stake credential.");
-    owner = tools.credentialToAddress(lucidNetwork, payment, { type: stakeCredentialHash.index === 0 ? "Key" : "Script", hash: stakeCredentialHash.fields[0] });
-  }
-  asConstr(root.fields[7], "vault seed");
+  if (root.index !== 0 || root.fields.length !== 7 || typeof root.fields[1] !== "string" || typeof root.fields[2] !== "string" || typeof root.fields[3] !== "string" || typeof root.fields[4] !== "string" || typeof root.fields[5] !== "bigint") throw new Error("Malformed vault datum.");
+  const owner = decodeCardanoAddress(root.fields[0], tools);
+  asConstr(root.fields[6], "vault seed");
   return {
-    ownerData: root.fields[0], owner, recoveryAdmin: root.fields[1],
-    nftUnit: root.fields[2] + root.fields[3],
-    ftPolicy: root.fields[4],
-    ftName: root.fields[5],
-    totalFractions: root.fields[6],
-    seed: root.fields[7],
+    owner,
+    nftUnit: root.fields[1] + root.fields[2],
+    ftPolicy: root.fields[3],
+    ftName: root.fields[4],
+    totalFractions: root.fields[5],
+    seed: root.fields[6],
   };
 }
 
@@ -103,6 +92,7 @@ async function loadVaultAssets(lucid: import("@lucid-evolution/lucid").LucidEvol
     if (!utxo.datum) continue;
     try {
       const datum = decodeVaultDatum(Data.from(utxo.datum), tools);
+      if (utxo.assets[datum.nftUnit] !== BigInt(1)) continue;
       assets.push({
         unit: datum.nftUnit,
         quantity: "1",
@@ -110,7 +100,6 @@ async function loadVaultAssets(lucid: import("@lucid-evolution/lucid").LucidEvol
         fractionUnit: datum.ftPolicy + datum.ftName,
         requiredFractions: datum.totalFractions.toString(),
         owner: datum.owner,
-        recoveryAdmin: datum.recoveryAdmin,
       });
     } catch {
       // Ignore unrelated or legacy vault outputs.
@@ -210,7 +199,7 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
           if (!utxo.datum) continue;
           try {
             const datum = decodeVaultDatum(Data.from(utxo.datum), tools);
-            if (datum.nftUnit === selectedUnit) {
+            if (datum.nftUnit === selectedUnit && utxo.assets[selectedUnit] === BigInt(1) && datum.ftPolicy + datum.ftName === selectedAsset.fractionUnit) {
               match = { utxo, datum };
               break;
             }
@@ -222,34 +211,30 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
 
         const { utxo: vaultUtxo, datum } = match;
         const requestedTotal = BigInt(fractionCount);
-        if (mode === "combine" && requestedTotal !== datum.totalFractions) throw new Error("Combine requires the full fraction supply: " + datum.totalFractions.toString() + ".");
-        if (mode === "recover" && (requestedTotal <= BigInt(0) || requestedTotal >= datum.totalFractions)) throw new Error("Partial recovery must burn fewer than the original " + datum.totalFractions.toString() + " fractions.");
+        if (requestedTotal !== datum.totalFractions) throw new Error("Combine requires the full fraction supply: " + datum.totalFractions.toString() + ".");
         const walletFractionQuantity = (await lucid.utxosAt(walletAddress)).reduce(
           (total, utxo) => total + (utxo.assets[datum.ftPolicy + datum.ftName] || BigInt(0)),
           BigInt(0),
         );
-        const burnAmount = mode === "combine" ? datum.totalFractions : requestedTotal;
-        if (mode === "combine" && walletFractionQuantity !== datum.totalFractions) throw new Error("Combine requires this wallet to hold the vault threshold of exactly " + datum.totalFractions.toString() + " fractions. This wallet holds " + walletFractionQuantity.toString() + ".");
-        if (mode === "recover" && walletFractionQuantity < burnAmount) throw new Error("This wallet does not hold the fractions required for this recovery.");
-        const signer = getAddressDetails(walletAddress).paymentCredential;
-        if (mode === "recover" && (signer?.type !== "Key" || signer.hash !== datum.recoveryAdmin)) throw new Error("Connect the configured team recovery wallet for partial recovery.");
+        const burnAmount = datum.totalFractions;
+        if (walletFractionQuantity !== datum.totalFractions) throw new Error("Combine requires this wallet to hold the vault threshold of exactly " + datum.totalFractions.toString() + " fractions. This wallet holds " + walletFractionQuantity.toString() + ".");
 
         const fractionUnit = datum.ftPolicy + datum.ftName;
-        const fractionPolicy = { type: "PlutusV3" as const, script: applyParamsToScript(blueprint.ftCompiledCode, [datum.seed as import("@lucid-evolution/lucid").Data, vaultScriptHash]) };
+        const fractionPolicy = { type: "PlutusV3" as const, script: applyParamsToScript(blueprint.ftCompiledCode, [datum.seed as import("@lucid-evolution/lucid").Data, vaultScriptHash, datum.nftUnit.slice(0, 56), datum.nftUnit.slice(56), datum.totalFractions]) };
         const derivedPolicyId = mintingPolicyToId(fractionPolicy);
         if (derivedPolicyId !== datum.ftPolicy) throw new Error("The vault seed does not reconstruct its fraction policy.");
 
         const tx = await lucid.newTx()
-          .collectFrom([vaultUtxo], Data.to(new Constr(mode === "combine" ? 0 : 1, mode === "combine" ? [] : [burnAmount])))
+          .collectFrom([vaultUtxo], Data.to(new Constr(0, [])))
           .mintAssets({ [fractionUnit]: -burnAmount }, Data.to(new Constr(1, [datum.ftName])))
           .attach.SpendingValidator(vaultValidator)
           .attach.MintingPolicy(fractionPolicy)
-          .pay.ToAddress(mode === "combine" ? walletAddress : datum.owner, { [datum.nftUnit]: BigInt(1) })
+          .pay.ToAddress(walletAddress, { [datum.nftUnit]: BigInt(1) })
           .addSigner(walletAddress)
           .complete();
         await assertWalletSession(lucid, address);
         const txHash = await (await tx.sign.withWallet().complete()).submit();
-        setMessage((mode === "combine" ? "Combine" : "Partial recovery") + " submitted: " + txHash + ". The fractions were burned and the original asset was returned to " + (mode === "combine" ? "this wallet." : "the recorded owner."));
+        setMessage("Combine submitted " + txHash + ". Check confirmation before using the original asset.");
         setSelectedUnit("");
         setFractionCount("");
         return;
@@ -260,17 +245,16 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
 
       const fractionTotal = BigInt(fractionCount);
       const seed = new Constr(0, [source.txHash, BigInt(source.outputIndex)]);
-      const fractionPolicy = { type: "PlutusV3" as const, script: applyParamsToScript(blueprint.ftCompiledCode, [seed, vaultScriptHash]) };
+      const fractionPolicy = { type: "PlutusV3" as const, script: applyParamsToScript(blueprint.ftCompiledCode, [seed, vaultScriptHash, selectedAsset.unit.slice(0, 56), selectedAsset.unit.slice(56), fractionTotal]) };
       const fractionPolicyId = mintingPolicyToId(fractionPolicy);
       const fractionName = fromText(utf8TokenName(selectedAsset.name));
       const fractionUnit = fractionPolicyId + fractionName;
       const paymentCredential = getAddressDetails(walletAddress).paymentCredential;
       if (!paymentCredential || paymentCredential.type !== "Key") throw new Error("The connected wallet has no payment key credential.");
-      if (!blueprint.recoveryAdmin || !/^[0-9a-f]{56}$/.test(blueprint.recoveryAdmin)) throw new Error("Configure NEXT_PUBLIC_TEAM_KEY_HASH before fractionalizing assets.");
       const details = getAddressDetails(walletAddress);
       const credential = (item: NonNullable<typeof details.paymentCredential>) => item.type === "Key" ? { PubKeyCredential: [item.hash] } : { ScriptCredential: [item.hash] };
       const ownerData = Data.from(Data.to({ addressCredential: credential(details.paymentCredential!), addressStakingCredential: details.stakeCredential ? { StakingHash: [credential(details.stakeCredential)] } : null } as never, tools.AddressSchema as never));
-      const vaultDatum = new Constr(0, [ownerData, blueprint.recoveryAdmin, selectedAsset.unit.slice(0, 56), selectedAsset.unit.slice(56), fractionPolicyId, fractionName, fractionTotal, seed]);
+      const vaultDatum = new Constr(0, [ownerData, selectedAsset.unit.slice(0, 56), selectedAsset.unit.slice(56), fractionPolicyId, fractionName, fractionTotal, seed]);
       const tx = await lucid.newTx()
         .collectFrom([source])
         .mintAssets({ [fractionUnit]: fractionTotal }, Data.to(new Constr(0, [fractionTotal, fractionName])))
@@ -292,8 +276,8 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
 
   const assetOptions = assets.map((asset) => ({ value: asset.unit, label: assetLabel(asset, assetNames) }));
   const assetPlaceholder = !address ? "Connect wallet first" : mode !== "split" && !lucid ? "Connect wallet first" : assetStatus === "loading" ? "Loading vault assets…" : assets.length ? mode !== "split" ? "Choose a locked asset" : "Choose an asset" : mode !== "split" ? "No assets locked in vaults" : "No native assets found";
-  const assetHint = mode !== "split" ? "Assets are read from active recovery vaults." : "Assets are read from the connected wallet.";
+  const assetHint = mode !== "split" ? "Assets are read from active vaults." : "Assets are read from the connected wallet.";
   const selectedDisplayName = selectedAsset ? assetDisplayName(selectedAsset.unit, selectedAsset.name, assetNames) : "";
   const tokenToReceive = selectedAsset ? selectedDisplayName + " fractions" : "";
-  return <section className="work-card form-card"><div className="section-heading"><div><span className="section-kicker">01 / Position setup</span><h2>{mode === "split" ? "Create fractional ownership" : mode === "combine" ? "Combine your fractional units" : "Recover with missing fractions"}</h2></div><span className="step-badge">1 of 2</span></div><div className="segmented-control"><button type="button" className={mode === "split" ? "selected" : ""} onClick={() => changeMode("split")}>Fractionalize</button><button type="button" className={mode === "combine" ? "selected" : ""} onClick={() => changeMode("combine")}>Combine</button>{initialMode === "recover" && <button type="button" className={mode === "recover" ? "selected" : ""} onClick={() => changeMode("recover")}>Team recovery</button>}</div><div className="field-grid"><Field label="Select RWA asset" placeholder={assetPlaceholder} hint={assetHint} select options={assetOptions} value={selectedUnit} onChange={(value) => { setSelectedUnit(value); setFractionCount(mode === "combine" ? assets.find((asset) => asset.unit === value)?.requiredFractions ?? "" : ""); setMessage(null); setError(null); }} disabled={!address || assetStatus === "loading" || assets.length === 0} /><Field label={mode === "split" ? "Number of fractions" : mode === "combine" ? "Full fraction supply" : "Available fractions to burn"} placeholder={mode === "split" ? "e.g. 1,000" : mode === "combine" ? selectedAsset?.requiredFractions || "Full supply" : "Fewer than full supply"} value={fractionCount} onChange={(value) => { setFractionCount(value); setMessage(null); setError(null); }} hint={mode === "combine" ? "The vault fixes the full fraction threshold required for combining." : undefined} readOnly={mode === "combine"} /><Field label="Token you receive" placeholder="Created automatically" value={mode === "split" ? tokenToReceive : "Original RWA token"} hint={mode === "recover" ? "Emergency recovery sends the NFT only to its recorded original owner." : "A fungible token represents fractional ownership."} readOnly />{mode === "recover" && <Field label="Recorded owner" placeholder="Recorded in the vault" value={selectedAsset?.owner || ""} hint="The connected team recovery wallet authorizes this action." readOnly />}</div>{selectedAsset && <div className="asset-selection-note"><span>Selected asset</span><strong>{selectedDisplayName}</strong><code>{selectedAsset.unit}</code></div>}{error && <p className="form-message error-message" role="alert">{error}</p>}{message && <p className="form-message success-message" role="status">{message}</p>}<div className="calculation-card"><span>{mode === "split" ? "Fractionalization preview" : mode === "combine" ? "Combination preview" : "Emergency recovery preview"}</span><strong>{selectedAsset ? selectedDisplayName + " → " + fractionCount + " ownership units" : "Select an asset and enter a fraction amount"}</strong><p>{mode === "split" ? "The NFT will be locked in the vault and the newly minted fraction token will be sent to the connected wallet." : mode === "combine" ? "The full fraction supply will be burned and the original NFT will be returned to this wallet." : "The team recovery key must sign, the available fractions are burned, and the original NFT returns only to the owner recorded in the vault. Remaining tokens become non-redeemable and must be delisted."}</p></div><div className="form-footer"><p><span className="status-dot" /> {submitting ? "Awaiting wallet signature…" : "Ready for review and signing."}</p><button type="button" className="primary-button" onClick={() => void reviewFractions()} disabled={submitting}>{submitting ? "Building transaction…" : mode === "split" ? "Review & fractionalize" : mode === "combine" ? "Review & combine" : "Authorize recovery"} <Arrow /></button></div></section>;
+  return <section className="work-card form-card"><div className="section-heading"><div><span className="section-kicker">01 / Position setup</span><h2>{mode === "split" ? "Create fractional ownership" : "Combine your fractional units"}</h2></div><span className="step-badge">1 of 2</span></div><div className="segmented-control"><button type="button" className={mode === "split" ? "selected" : ""} onClick={() => changeMode("split")}>Fractionalize</button><button type="button" className={mode === "combine" ? "selected" : ""} onClick={() => changeMode("combine")}>Combine</button></div><div className="field-grid"><Field label="Select RWA asset" placeholder={assetPlaceholder} hint={assetHint} select options={assetOptions} value={selectedUnit} onChange={(value) => { setSelectedUnit(value); setFractionCount(mode === "combine" ? assets.find((asset) => asset.unit === value)?.requiredFractions ?? "" : ""); setMessage(null); setError(null); }} disabled={!address || assetStatus === "loading" || assets.length === 0} /><Field label={mode === "split" ? "Number of fractions" : "Full fraction supply"} placeholder={mode === "split" ? "e.g. 1,000" : selectedAsset?.requiredFractions || "Full supply"} value={fractionCount} onChange={(value) => { setFractionCount(value); setMessage(null); setError(null); }} hint={mode === "combine" ? "The entire original supply must be in this wallet to combine." : undefined} readOnly={mode === "combine"} /><Field label="Token you receive" placeholder="Created automatically" value={mode === "split" ? tokenToReceive : "Original RWA token"} hint={"A fungible token represents fractional ownership."} readOnly /></div>{selectedAsset && <div className="asset-selection-note"><span>Selected asset</span><strong>{selectedDisplayName}</strong><code>{selectedAsset.unit}</code></div>}{error && <p className="form-message error-message" role="alert">{error}</p>}{message && <p className="form-message success-message" role="status">{message}</p>}<div className="calculation-card"><span>{mode === "split" ? "Fractionalization preview" : "Combination preview"}</span><strong>{selectedAsset ? selectedDisplayName + " → " + fractionCount + " ownership units" : "Select an asset and enter a fraction amount"}</strong><p>{mode === "split" ? "Redeeming the NFT requires every fraction. Losing even one fraction can lock the NFT permanently. No administrator can recover it." : "The full fraction supply will be burned and the original NFT will be returned to this wallet."}</p></div><div className="form-footer"><p><span className="status-dot" /> {submitting ? "Awaiting wallet signature…" : "Ready for review and signing."}</p><button type="button" className="primary-button" onClick={() => void reviewFractions()} disabled={submitting}>{submitting ? "Building transaction…" : mode === "split" ? "Review & fractionalize" : "Review & combine"} <Arrow /></button></div></section>;
 }

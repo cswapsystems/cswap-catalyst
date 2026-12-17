@@ -10,7 +10,7 @@
 // Progress is journaled to ignored .data/preprod-test-journals/ so an interrupted run resumes.
 import { readFile } from 'node:fs/promises';
 import { buildMarketAction, decodeMarketListing, decodeSharedPool, listingDatum, lpWithdrawal, marketAddressData, marketUnit, nextPool } from '../src/lib/marketplace.ts';
-import { assertDeployment, bootstrapBuilder, deploymentScripts, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
+import { assertDeployment, bootstrapBuilder, deploymentScripts, poolIdentityScript, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
 import { preprodHarness, ROLES, ROOT } from './lib/preprod-harness.mjs';
 import { networkProviderUrl } from '../src/lib/blockfrost-endpoint.mjs';
 
@@ -44,9 +44,9 @@ if (!journal.deployment) {
   as('admin');
   const seed = (await lucid.wallet().getUtxos()).find(u => !u.scriptRef && Object.keys(u.assets).length === 1 && u.assets.lovelace >= 50_000_000n);
   const name = t.fromText('CSWAP_E2E_POOL'), lpName = t.fromText('CSWAP_E2E_LP'), inventoryName = t.fromText('CSWAP_E2E_INV');
-  const identity = { type: 'PlutusV3', script: t.applyParamsToScript(code['one_shot.one_shot.mint'], [c(0, [seed.txHash, BigInt(seed.outputIndex)]), name]) };
+  const identity = poolIdentityScript(code, seed, name, admin.key, wallets.team.key);
   const deployment = {
-    schemaVersion: 14, network: 'preprod', team: admin.key, batcher: admin.key, registry: { ...manifest.registry },
+    schemaVersion: 14, network: 'preprod', team: admin.key, batcher: wallets.team.key, registry: { ...manifest.registry },
     pool: { token: t.mintingPolicyToId(identity) + name, identitySeed: { txHash: seed.txHash, outputIndex: seed.outputIndex }, lpToken: '0'.repeat(56) + lpName, inventoryToken: '0'.repeat(56) + inventoryName, quoteUnit: 'lovelace', minCashReserve: '10000000' },
   };
   const derived = deploymentScripts(code, deployment);
@@ -122,16 +122,16 @@ await step('pool: admin deposit', () => act('admin', { kind: 'deposit', amount: 
 await step('pool: second LP deposit', () => act('treasury', { kind: 'deposit', amount: 30_000_000n }));
 await step('pool: top-up', () => act('custody', { kind: 'topup', amount: 1_000_000n }));
 const prices = [{ asset: { policyId: FT.slice(0, 56), assetName: FT.slice(56) }, buy: { numerator: 1_000_000n, denominator: 1n }, sell: { numerator: 1_500_000n, denominator: 1n } }];
-await step('pool: batcher posts prices', () => act('admin', { kind: 'prices', prices }));
+await step('pool: admin posts prices', () => act('admin', { kind: 'prices', prices }));
 await step('pool: configure reserve', () => act('admin', { kind: 'configure', minimum: 10_000_000n, paused: false }));
 await step('instant sell: request A', () => list('instant', 8_000_001n));
 await step('instant sell: batcher acquires A', async () => {
-  const hash = await act('admin', { kind: 'acquire', listing: await listingAt(8_000_001n) });
+  const hash = await act('team', { kind: 'acquire', listing: await listingAt(8_000_001n) });
   const pool = await readPool();
   if (pool.count !== 1n || pool.cost !== 10_000_000n || pool.inventory !== 15_000_000n) throw new Error('Pool accounting after acquisition is wrong.');
   return hash;
 });
-await step('inventory: batcher reprices A', async () => act('admin', { kind: 'reprice', listing: await listingAt(15_000_000n), price: 14_000_001n }));
+await step('inventory: admin reprices A', async () => act('admin', { kind: 'reprice', listing: await listingAt(15_000_000n), price: 14_000_001n }));
 await step('inventory: buyer purchases A', async () => {
   const cash = (await readPool()).cash, before = await balance(buyer.address, FT);
   const hash = await act('treasury', { kind: 'buy', listing: await listingAt(14_000_001n) });
@@ -141,9 +141,9 @@ await step('inventory: buyer purchases A', async () => {
   return hash;
 });
 await step('instant sell: request B', () => list('instant', 8_000_002n));
-await step('instant sell: batcher acquires B', async () => act('admin', { kind: 'acquire', listing: await listingAt(8_000_002n) }));
+await step('instant sell: batcher acquires B', async () => act('team', { kind: 'acquire', listing: await listingAt(8_000_002n) }));
 await step('instant sell: request C', () => list('instant', 8_000_003n));
-await step('instant sell: batcher acquires C', async () => act('admin', { kind: 'acquire', listing: await listingAt(8_000_003n) }));
+await step('instant sell: batcher acquires C', async () => act('team', { kind: 'acquire', listing: await listingAt(8_000_003n) }));
 await step('instant sell: seller cancels unfilled request', async () => { await list('instant', 8_000_004n); return act('custody', { kind: 'cancel', listing: await listingAt(8_000_004n) }); });
 await step('pool: partial LP withdrawal', async () => {
   const lp = await balance(buyer.address, (await readPool()).lpUnit);
@@ -187,11 +187,11 @@ await attack('non-seller cancels a listing', 'settlement', async () => {
   return lucid.newTx().readFrom(references).collectFrom([first.utxo], data(c(1))).pay.ToAddress(seller.address, first.utxo.assets).addSigner(attacker.address);
 });
 await step('attack setup: two identical Instant Sell requests', async () => { await list('instant', 7_000_000n); return list('instant', 7_000_000n); });
-await attack('batcher acquires two identical requests with one payout', 'admin', async () => {
+await attack('batcher acquires two identical requests with one payout', 'team', async () => {
   const pool = await readPool(), [first, second] = (await listings()).filter(item => item.price === 7_000_000n);
   const bid = QTY * 1_000_000n;
   const inventoryDatum = listingDatum(t, { ...first, seller: pool.utxo.address, sellerKey: pool.batcher, settlement: { kind: 'pool', poolToken: pool.poolToken, inventoryToken: pool.inventoryToken, cost: bid }, price: QTY * 1_500_000n });
-  return buildMarketAction(lucid, t, scripts, admin.address, { kind: 'acquire', listing: first }, pool)
+  return buildMarketAction(lucid, t, scripts, wallets.team.address, { kind: 'acquire', listing: first }, pool)
     .collectFrom([second.utxo], data(c(3, [inventoryDatum])))
     .pay.ToAddress(admin.address, { [FT]: QTY });
 });

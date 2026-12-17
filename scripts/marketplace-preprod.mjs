@@ -18,10 +18,15 @@ async function save(file, value) {
 }
 async function context() {
   // Node parses quoted dotenv values without printing credentials.
-  process.loadEnvFile(new URL('../.env.local', import.meta.url));
+  try { process.loadEnvFile(new URL('../.env.local', import.meta.url)); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
   const { CARDANO_WALLET_SEED: seed, BLOCKFROST_PROJECT_ID: key } = process.env;
   if (!seed || !key) throw new Error('CARDANO_WALLET_SEED and BLOCKFROST_PROJECT_ID are required.');
-  const provider = new t.Blockfrost(networkProviderUrl(process.env.BLOCKFROST_API_URL, "preprod"), key);
+  if (process.env.NEXT_PUBLIC_CARDANO_NETWORK && process.env.NEXT_PUBLIC_CARDANO_NETWORK !== 'preprod') throw new Error('Expected Preprod.');
+  const base = networkProviderUrl(process.env.BLOCKFROST_API_URL, "preprod");
+  const genesis = await fetch(base + '/genesis', { headers: { project_id: key }, redirect: 'error' });
+  if (!genesis.ok || (await genesis.json()).network_magic !== 1) throw new Error('Unable to verify Preprod genesis.');
+  const provider = new t.Blockfrost(base, key);
   const lucid = await t.Lucid(provider, 'Preprod');
   lucid.selectWallet.fromSeed(seed);
   const address = await lucid.wallet().address();
@@ -55,7 +60,7 @@ async function plan(ctx, previous) {
     ctx.lucid.utxoByUnit(previous.registry.token), ctx.lucid.utxoByUnit(previous.pool.token), ctx.lucid.utxosAt(previous.orderbookAddress),
   ]);
   if (registry.address !== previous.registry.address) throw new Error('Existing registry cannot be reused: identity is not at the configured address.');
-  const fresh = freshDeployment(ctx.code, previous, seed, ctx.teamKey, process.argv.includes('--replace-registry') ? registry : undefined);
+  const fresh = freshDeployment(ctx.code, previous, seed, ctx.teamKey, process.argv.includes('--replace-registry') ? registry : undefined, process.env.PREPROD_BATCHER_KEY_HASH);
   const referenceLovelace = referenceNames.reduce((sum, name) => sum + referenceOutput(ctx.lucid, fresh.deployment, fresh.scripts[name]).assets.lovelace, 0n);
   const available = wallet.filter(u => !u.scriptRef).reduce((sum, u) => sum + u.assets.lovelace, 0n);
   const minimum = BigInt(fresh.deployment.pool.minCashReserve) + referenceLovelace + 10_000_000n + (fresh.registryIdentity ? 5_000_000n : 0n);
@@ -66,7 +71,7 @@ async function plan(ctx, previous) {
   if (fresh.registryIdentity) bootstrap = bootstrap.readFrom([registry]);
   const unsigned = await bootstrap.complete();
   ctx.lucid.clearUTxOOverride();
-  console.log(JSON.stringify({ mode: 'read-only deployment plan', team: ctx.teamKey,
+  console.log(JSON.stringify({ mode: 'read-only deployment plan', team: ctx.teamKey, batcher: fresh.deployment.batcher,
     orderbookAddress: fresh.deployment.orderbookAddress, poolAddress: fresh.deployment.pool.address,
     registryReplaced: Boolean(fresh.registryIdentity), registryToken: fresh.deployment.registry.token, referenceDepositsLovelace: referenceLovelace.toString(),
     minimumWalletLovelace: minimum.toString(), bootstrapFeeLovelace: unsigned.toTransaction().body().fee().toString(),
@@ -139,6 +144,7 @@ async function redeploy(ctx, previous) {
   }
   const deployment = journal.deployment;
   if (deployment.blueprintDigest !== blueprintDigest(ctx.code) || deployment.team !== ctx.teamKey ||
+    deployment.batcher !== (process.env.PREPROD_BATCHER_KEY_HASH ?? previous.batcher) ||
     (JSON.stringify(deployment.supersedes) !== JSON.stringify(previous) && JSON.stringify(deployment) !== JSON.stringify(previous))) throw new Error('Pending deployment/blueprint/admin differs from the current configuration. Review the pending journal; do not discard it.');
   const persist = () => save(PENDING, journal);
   const scripts = deploymentScripts(ctx.code, deployment);

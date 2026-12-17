@@ -8,9 +8,11 @@ The Preprod manifest records a fresh 14-field marketplace deployment. UI signing
 
 Combined pool/listing transactions need reference scripts to fit ledger limits. The manifest's `referenceScripts` array contains exact output references for orderbook, quote pool, LP policy and inventory policy. Readers require all four distinct hashes. References live at the separate `referenceCustody` native-script address, recoverable by the Team signature; ordinary wallet coin selection cannot consume them. Do not recover these outputs while this deployment is in use.
 
-The current `one_shot` identity policy supports burning. The fresh deployment records `pool.identitySeed` (a public UTxO reference, not a wallet secret), allowing the UI to reconstruct the policy and verify its hash before enabling final exit. Compiled-validator emulator tests exercise deposit, final withdrawal and identity burning with this policy. Older identities minted by the non-burning policy, or manifests without a matching seed/policy, remain gated. This is not proof of live Eternl closure or production readiness.
+The new `pool_identity` policy binds the pool address and both signing roles at issuance and supports burning at closure. The fresh deployment records `pool.identitySeed` (a public UTxO reference, not a wallet secret), allowing the UI to reconstruct the policy and verify its hash before enabling final exit. Compiled-validator emulator tests exercise deposit, final withdrawal and identity burning with this policy. Older identities minted by the non-burning policy, or manifests without a matching seed/policy, remain gated. This is not proof of live Eternl closure or production readiness.
 
 ## Deployment and recovery commands
+
+Amplify publication is blocked until the manifest matches the compiled scripts and the two roles differ. Set `PREPROD_BATCHER_KEY_HASH` to a separate Preprod payment key hash before planning the new deployment. Verify both displayed hashes. The previous same-key deployment is incompatible. Keep the old client available for existing positions. Regenerate the watched addresses after deployment.
 
 1. Run `npm run marketplace:preprod -- plan-redeploy` for a read-only plan. It builds/evaluates the bootstrap without signing, reports public override mismatches and estimates required test ADA. The current registry already matches the blueprint and is reused. Add `--replace-registry` only when a registry mismatch requires a separately approved replacement.
 2. After explicit approval to spend test ADA and leave old positions untouched, run `npm run marketplace:preprod -- redeploy --confirm-fresh-testnet`. If registry replacement was approved, also pass `--replace-registry`: it copies the exact approved list/version and issuer from the authenticated prior output. That output is referenced by the bootstrap so a concurrent registry update invalidates the transaction instead of copying stale state.
@@ -36,8 +38,8 @@ The preceding deployment exposed a Blockfrost indexing delay: confirmation prece
 
 - Sellers create Direct or InstantSell listings from Portfolio. Both can be edited/cancelled before settlement. InstantSell is a seller-owned marketplace listing, not publicly buyable.
 - Buyers purchase Direct or QuotePool inventory listings.
-- The batcher posts on-chain prices, acquires InstantSell listings and reprices inventory.
-- The administrator changes reserve floor / pause state.
+- The batcher acquires InstantSell listings using the administrator-approved prices.
+- The administrator posts prices, reprices inventory and controls the reserve floor and pause state.
 - LPs deposit, withdraw cash, or recover inventory during an already-started closing sequence.
 
 On-chain price entries contain an exact asset plus positive integer buy and sell ratios. For quantity Q, bid and ask are respectively `floor(Q * numerator / denominator)` in quote-asset base units. Zero-rounded results are rejected. At most 50 unique assets may be priced. The operator UI selects exact IDs from the authenticated issuer registry, but current pool validators do **not** enforce registry membership. The quote asset belongs to the pool's identity/state and is unchanged by price updates; changing it requires a separate reviewed pool deployment, not a per-entry selector. The UI asks for a quote amount **for a specified number of asset base units**, converting ADA amounts exactly to lovelace. This preserves ratios below one quote base unit per asset unit without exposing numerator/denominator as the primary form labels. Removing an entry disables new acquisitions for that asset on-chain; existing inventory remains independently priced.
@@ -46,12 +48,12 @@ There is no separate off-chain price book, active switch or quantity cap. Removi
 
 ## Operator workflow
 
-1. Connect the batcher at `/team/inventory`. Review pool identity, quote unit and current state.
+1. Connect the administrator at `/team/inventory`. Review pool identity, quote unit and current state.
 2. Select an issuer-approved exact asset and stage seller payout and buyer ask amounts for specified asset quantities. Review the fixed pool quote asset and any integer rounding, then sign the on-chain price update. Updates are allowed while paused, but not during closing. The UI rechecks registry approval for newly added or edited entries before signing; this is not an on-chain admission rule.
 3. At `/team`, review pending listings, exact units, minimum payout, current bid/ask and cash. Enter an approval reference. Neither the registry nor an oracle determines executable prices.
 4. Sign acquisition. The transaction consumes the seller listing and pool, pays the bid plus the old listing deposit to the seller, mints a receipt and creates inventory with stored acquisition cost. The operator funds the new inventory ADA deposit; pool quote cash falls by the bid only.
 5. Confirm and archive the downloadable approval receipt. It records the pool/listing references, prices and transaction hash; downloading alone does not prove confirmation.
-6. Reprice existing inventory at `/team/inventory`. This atomically changes its ask and aggregate pool ask value, preserving acquisition cost.
+6. Reconnect the administrator to reprice existing inventory at `/team/inventory`. This atomically changes its ask and aggregate pool ask value, preserving acquisition cost.
 
 Prices and the acquisition reserve floor are enforced on-chain. There is no on-chain or off-chain quantity cap: the batcher must review requested quantity, inventory exposure and available cash before signing. The queue remains visible if a request cannot currently be acquired.
 

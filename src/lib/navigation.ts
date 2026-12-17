@@ -33,7 +33,6 @@ export const navigationSections: Record<string, NavigationSection> = {
     { href: "/registry", label: "Asset approvals" },
     { href: "/team/controls", label: "Shared pool" },
     { href: "/team/dex", label: "DEX controls" },
-    { href: "/team/recovery", label: "Recovery" },
     { href: "/wallets", label: "Team wallet" },
   ] },
   protocol: { label: "Protocol", primary: null, items: [

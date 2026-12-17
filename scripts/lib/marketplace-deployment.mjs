@@ -22,30 +22,45 @@ export function deploymentScripts(code, deployment) {
   return { orderbook, orderbookAddress, pool, poolAddress: t.validatorToAddress('Preprod', pool), lp, inventory, registry, registryAddress: t.validatorToAddress('Preprod', registry) };
 }
 
-// Burn-capable one_shot identity, rebuilt from the recorded seed. Deployments
-// without a seed (or minted by an older one_shot) cannot complete closure.
+export function poolIdentityScript(code, seed, name, team, batcher) {
+  const orderbook = script(code, 'marketplace_listing_escrow.marketplace_listing_escrow.spend');
+  const pool = script(code, 'shared_reserve_pool.shared_reserve_pool.spend', [marketAddressData(t, t.validatorToAddress('Preprod', orderbook))]);
+  return script(code, 'pool_identity.pool_identity.mint', [
+    new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), name,
+    marketAddressData(t, t.validatorToAddress('Preprod', pool)), team, batcher,
+  ]);
+}
+
 export function poolIdentity(code, deployment) {
   const seed = deployment.pool.identitySeed;
   if (!seed) return undefined;
-  const identity = script(code, 'one_shot.one_shot.mint', [new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), deployment.pool.token.slice(56)]);
+  const identity = poolIdentityScript(code, seed, deployment.pool.token.slice(56), deployment.team, deployment.batcher);
   return t.mintingPolicyToId(identity) === deployment.pool.token.slice(0, 56) ? { script: identity, redeemer: t.Data.to(new t.Constr(0, [])) } : undefined;
 }
 
+function assertRoles({ team, batcher }) {
+  if (![team, batcher].every(key => /^[0-9a-f]{56}$/.test(key)) || team === batcher) {
+    throw new Error('Administrator and batcher must have distinct payment key hashes.');
+  }
+}
+
 export function initialPoolDatum(deployment) {
+  assertRoles(deployment);
   return t.Data.to(new t.Constr(0, [deployment.team, deployment.batcher,
     data(deployment.pool.token), data(deployment.pool.lpToken), data(deployment.pool.inventoryToken), new t.Constr(0, ['', '']),
     [], 0n, BigInt(deployment.pool.minCashReserve), new t.Constr(0, []), 0n, 0n, 0n, new t.Constr(1, []),
   ]));
 }
 
-export function freshDeployment(code, previous, seed, teamKey, registrySnapshot) {
-  if (previous.network !== 'preprod' || previous.team !== teamKey) throw new Error('Fresh deployment requires the configured Preprod Team wallet. Roles are preserved.');
+export function freshDeployment(code, previous, seed, teamKey, registrySnapshot, batcher = previous.batcher) {
+  if (previous.network !== 'preprod' || previous.team !== teamKey) throw new Error('Fresh deployment requires the configured Preprod Team wallet.');
+  assertRoles({ team: teamKey, batcher });
   const name = t.fromText('CSWAP_QUOTE_POOL');
-  const identity = script(code, 'one_shot.one_shot.mint', [new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), name]);
+  const identity = poolIdentityScript(code, seed, name, teamKey, batcher);
   const token = t.mintingPolicyToId(identity) + name;
   const lpName = t.fromText('CSWAP_POOL_LP'), inventoryName = t.fromText('CSWAP_INVENTORY');
   const deployment = {
-    schemaVersion: 14, network: 'preprod', team: previous.team, batcher: previous.batcher,
+    schemaVersion: 14, network: 'preprod', team: previous.team, batcher,
     blueprintDigest: blueprintDigest(code), registry: { ...previous.registry },
     pool: { token, identitySeed: { txHash: seed.txHash, outputIndex: seed.outputIndex }, lpToken: '0'.repeat(56) + lpName, inventoryToken: '0'.repeat(56) + inventoryName, quoteUnit: 'lovelace', minCashReserve: '20000000' },
     referenceScripts: [], supersedes: previous,
@@ -86,6 +101,7 @@ export function referenceOutput(lucid, deployment, reference) {
 export function bootstrapBuilder(lucid, deployment, identity, seed, registryIdentity) {
   let builder = lucid.newTx().collectFrom([seed])
     .mintAssets({ [deployment.pool.token]: 1n }, t.Data.to(new t.Constr(0, [])))
+    .addSignerKey(deployment.team)
     .attach.MintingPolicy(identity)
     .pay.ToContract(deployment.pool.address, { kind: 'inline', value: initialPoolDatum(deployment) },
       { lovelace: BigInt(deployment.pool.minCashReserve), [deployment.pool.token]: 1n });
@@ -96,6 +112,7 @@ export function bootstrapBuilder(lucid, deployment, identity, seed, registryIden
 }
 
 export function assertDeployment(code, deployment, poolUtxo, references) {
+  assertRoles(deployment);
   const derived = deploymentScripts(code, deployment);
   if (deployment.network !== 'preprod' || derived.orderbookAddress !== deployment.orderbookAddress || derived.poolAddress !== deployment.pool.address || derived.registryAddress !== deployment.registry.address) throw new Error('Deployment addresses do not match the blueprint.');
   if (t.mintingPolicyToId(derived.lp) !== deployment.pool.lpToken.slice(0, 56) || t.mintingPolicyToId(derived.inventory) !== deployment.pool.inventoryToken.slice(0, 56)) throw new Error('Deployment policies do not match the blueprint.');

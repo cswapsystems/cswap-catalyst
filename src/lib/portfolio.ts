@@ -35,13 +35,13 @@ export async function loadPortfolio(lucid: LucidEvolution, owner: string): Promi
       if (!response.ok || !blueprint.vaultCompiledCode) throw new Error("Vault deployment unavailable.");
       const address = tools.validatorToAddress(lucidNetwork, { type: "PlutusV3", script: blueprint.vaultCompiledCode });
       return scan("Vaults", await lucid.utxosAt(address), tools, (utxo, fields) => {
-        if (fields.length !== 8 || typeof fields[6] !== "bigint" || typeof fields[2] !== "string" || typeof fields[3] !== "string" || typeof fields[4] !== "string" || typeof fields[5] !== "string") return null;
-        const unit = fields[2] + fields[3], fraction = fields[4] + fields[5];
+        if (fields.length !== 7 || typeof fields[5] !== "bigint" || typeof fields[1] !== "string" || typeof fields[2] !== "string" || typeof fields[3] !== "string" || typeof fields[4] !== "string") return null;
+        const unit = fields[1] + fields[2], fraction = fields[3] + fields[4];
         if (utxo.assets[unit] !== BigInt(1)) return null;
         const held = holdings[fraction] ?? BigInt(0);
         const originalOwner = tools.Data.to(fields[0]) === ownAddress;
         if (!originalOwner && held === BigInt(0)) return null;
-        return { id: reference(utxo), kind: "Vault", unit, quantity: BigInt(1), detail: `${held} of ${fields[6]} fractions in wallet. ${originalOwner ? "You are the recorded original owner. " : ""}The NFT is held by the vault; full-supply burn is required to combine.`, href: "/fractionalize?mode=combine&asset=" + unit, action: "Manage fractions" };
+        return { id: reference(utxo), kind: "Vault", unit, quantity: BigInt(1), detail: `${held} of ${fields[5]} fractions in wallet. ${originalOwner ? "You are the recorded original owner. " : ""}The NFT is held by the vault; full-supply burn is required to combine.`, href: "/fractionalize?mode=combine&asset=" + unit, action: "Manage fractions" };
       });
     } },
     { name: "Marketplace escrow", read: async () => {

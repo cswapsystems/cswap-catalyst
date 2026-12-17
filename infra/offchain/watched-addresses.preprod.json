@@ -13,8 +13,20 @@
     "address": "addr_test1wq4xkn0pn3w8r2pwu4rz6s88lsntpfgnkls3ejv3r5j7uxg92crkk"
   },
   {
+    "kind": "orderbook",
+    "address": "addr_test1wq9kl4qypt7zhkkzuhnq3ldrx8ycgx8sqed2pdfl2ua22agrz8pt7"
+  },
+  {
+    "kind": "quote-pool",
+    "address": "addr_test1wzvvlpjvp5yqlcazl7afuuw2a6dnvkmng8e8vjccajdmm6gypdw2u"
+  },
+  {
     "kind": "vault",
     "address": "addr_test1wz96ux27ax6qqcmmhd3em60p386l809k7quxf6wt39t6shqvvuevh"
+  },
+  {
+    "kind": "vault",
+    "address": "addr_test1wqsfvrgckujyl8pqlllh39dadnqchn54a2p3ah9dt2pnhyq0uttmu"
   },
   {
     "kind": "dex-factory",

@@ -258,7 +258,7 @@ test("Lace can be selected, restored, and switched to Eternl", async ({ page }) 
 });
 
 test("disconnected direct operator URLs stay locked, while owner requests remain available", async ({ page }) => {
-  for (const path of ["/team", "/team/dex", "/team/inventory", "/team/controls", "/team/recovery", "/registry", "/wallets"]) {
+  for (const path of ["/team", "/team/dex", "/team/inventory", "/team/controls", "/registry", "/wallets"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Connect an operator or Team wallet" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Operations navigation", exact: true })).toHaveCount(0);
@@ -324,4 +324,13 @@ test("a submitted Marketplace transaction is restored after reload", async ({ pa
   await page.getByRole("button", { name: "Check confirmation" }).click();
   await expect(page.getByText("Transaction is not confirmed yet.", { exact: false })).toBeVisible();
   await expect(page.getByText("instant sell acquisition awaiting confirmation.")).toBeVisible();
+});
+
+test("vault warns about lost fractions and exposes only full redemption", async ({ page }) => {
+  await page.goto("/fractionalize");
+  await expect(page.getByText(/Losing even one fraction can lock the NFT permanently/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /recovery/i })).toHaveCount(0);
+  await page.getByRole("button", { name: "Combine", exact: true }).click();
+  await expect(page.getByText(/The full fraction supply will be burned/)).toBeVisible();
+  await expect(page.getByLabel("Full fraction supply", { exact: false })).toHaveAttribute("readonly", "");
 });
