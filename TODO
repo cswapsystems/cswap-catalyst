@@ -1,0 +1,31 @@
+Mainnet launch
+
+See docs/MAINNET_GOVERNANCE.md for the approved roles and Preprod transaction
+records. See docs/TODO for the wallet and database backlog.
+
+[x] Separate administrator pricing from batcher execution on new pools.
+[x] Require the full fraction supply to redeem new vaults.
+[x] Verify the fresh Preprod pool and four reference scripts on chain.
+[x] Validate the three proposed Mainnet addresses and distinct payment keys locally.
+
+[ ] Complete Preprod acceptance on a separate client. Keep the current site
+    and existing positions accessible. Fund the test batcher, seed liquidity,
+    post prices and test settlement, repricing, LP exits, P2P, DEX and vault
+    redemption with real wallets. Include account and network switching.
+[ ] Review the contracts independently and rehearse key loss, pause and
+    recovery procedures. Confirm the intended signers control all three wallets.
+[ ] Estimate Mainnet fees, reference deposits, protected reserves and operating
+    balances using current protocol parameters. Budget initial liquidity separately.
+[ ] Fund the Admin and Batcher wallets after reviewing those estimates.
+[ ] Prepare Mainnet deployment tooling and deploy the approved Marketplace,
+    registry and DEX contracts. Independently verify addresses, signer roles,
+    policy IDs and reference outputs before registering the manifests.
+[ ] Configure and verify the Mainnet indexer, watched addresses, quote asset
+    and Amplify branch settings. Run acceptance checks before lifting the
+    publication gate. Verify the live site and monitor initial transactions.
+
+To repeat the address check, create the ignored .data/mainnet-wallets.json
+with network set to "mainnet" and three public receiving address strings
+named admin, batcher and treasury. Run node scripts/check-mainnet-wallets.mjs.
+This checks address format and key separation. It cannot prove ownership.
+Never include seed phrases or private keys.

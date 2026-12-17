@@ -1,3 +1,5 @@
+See ../TODO for the Mainnet launch checklist.
+
 Wallet Connection
 1. Run real extension acceptance for each supported CIP-30 wallet, including account and network changes during signing
 2. Configure and deploy the separate wallet-memory table and app runtime IAM access; browser-scoped storage is implemented
