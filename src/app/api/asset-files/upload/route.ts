@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { detectMediaType, hasAllowedUploadFields, isUploadKind, MAX_FILE_BYTES, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError } from "@/lib/asset-upload";
+import { detectMediaType, hasAllowedUploadFields, isUploadKind, MAX_FILE_BYTES, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "@/lib/asset-upload";
 import { isRwaManifestDocument } from "@/lib/rwa-metadata";
 
 export const runtime = "nodejs";
 const chain = "preprod" as const;
+const hostedOrigin = "https://preprod.d1g3uigoyq3hsb.amplifyapp.com";
 
 export async function POST(request: Request) {
   // Preprod's public storage identifiers are committed so the branch can use its
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
   if (!bucket || !region) return Response.json({ error: "Public asset storage is not configured." }, { status: 503 });
 
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) return Response.json({ error: "Invalid upload origin." }, { status: 403 });
+  if (!origin || !uploadOriginIsAllowed(origin, request.url, process.env.NODE_ENV === "production", hostedOrigin)) return Response.json({ error: "Invalid upload origin." }, { status: 403 });
   const lengthError = uploadLengthError(request.headers.get("content-length"));
   if (lengthError) return Response.json({ error: lengthError.error }, { status: lengthError.status });
   const form = await request.formData().catch(() => null);

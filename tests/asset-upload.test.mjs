@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as lucid from "@lucid-evolution/lucid";
 import { assetMediaUrl } from "../src/lib/asset-uri.ts";
-import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError } from "../src/lib/asset-upload.ts";
+import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "../src/lib/asset-upload.ts";
+
+test("hosted origin check survives a reverse proxy without trusting arbitrary origins", () => {
+  const hosted = "https://preprod.example.com";
+  const internalRequest = "http://127.0.0.1:3000/api/asset-files/upload";
+  assert.equal(uploadOriginIsAllowed(hosted, internalRequest, true, hosted), true);
+  assert.equal(uploadOriginIsAllowed("https://attacker.example", internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed(null, internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalRequest, false, hosted), true);
+});
 
 test("Content-Length is required and capped before parsing", () => {
   assert.equal(uploadLengthError(null)?.status, 411);
