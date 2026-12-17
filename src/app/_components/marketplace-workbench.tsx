@@ -1,4 +1,5 @@
 "use client";
+import { assetMediaUrl } from "@/lib/asset-uri";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -44,14 +45,6 @@ function assetNameText(assetName: string): string {
   } catch {
     return "Binary asset";
   }
-}
-function metadataText(value: unknown): string {
-  return Array.isArray(value) ? value.filter((part): part is string => typeof part === "string").join("") : typeof value === "string" ? value : "";
-}
-function ipfsGatewayUrl(value: unknown): string | null {
-  const uri = metadataText(value);
-  const cid = uri.startsWith("ipfs://") ? uri.slice(7).split("/")[0] : "";
-  return /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/.test(cid) ? "/api/ipfs/gateway/" + cid : null;
 }
 async function loadFractionIndex(lucid: import("@lucid-evolution/lucid").LucidEvolution): Promise<Map<string, FractionInfo>> {
   const response = await fetch("/api/fractionalize-blueprint", { cache: "no-store" });
@@ -144,7 +137,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
         if (!response.ok) return null;
         const asset = await response.json() as { onchain_metadata?: { image?: unknown; name?: unknown } };
         const name = rememberAssetName(assetUnit, asset.onchain_metadata);
-        const thumbnail = ipfsGatewayUrl(asset.onchain_metadata?.image);
+        const thumbnail = assetMediaUrl(asset.onchain_metadata?.image);
         return [assetUnit, thumbnail, name] as const;
       } catch { return null; }
     })).then((results) => {
@@ -247,8 +240,8 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
   };
   return <div className="marketplace-workbench">
     <section className="marketplace-card">
-      <div className="section-heading"><div><span className="section-kicker">{ownerOnly ? "Your marketplace activity" : "Orderbook / shared settlement"}</span><h2>{ownerOnly ? "Manage your listings" : "Trade RWA ownership"}</h2></div><span className="step-badge">{orderbookAddress ? "Contract configured" : "Address needed"}</span></div>
-      <p className="marketplace-intro">{ownerOnly ? "Update listing prices, cancel open listings and track requests awaiting operator settlement." : "Browse direct P2P listings and pool-owned inventory in one orderbook."}</p>
+      <div className="section-heading"><div><span className="section-kicker">{ownerOnly ? "Your marketplace activity" : "Orderbook / shared settlement"}</span><h2>{ownerOnly ? "Manage your listings" : "Trade RWA tokens"}</h2></div><span className="step-badge">{orderbookAddress ? "Contract configured" : "Address needed"}</span></div>
+      <p className="marketplace-intro">{ownerOnly ? "Update listing prices, cancel open listings and track requests awaiting operator settlement." : "Browse direct P2P listings and pool-owned inventory in one orderbook. For newly issued assets, the issuer’s off-chain register is the legal ownership record; check the asset documents and issuer terms before trading."}</p>
       <div className="marketplace-toolbar">
         <span className="wallet-assets-note">{ownerOnly ? "Only listings and requests owned by the connected wallet appear here." : "Buy listed assets here."}</span>
         <div className="marketplace-toolbar-actions">{!lucid && <button className="primary-button" type="button" onClick={() => void connect()} disabled={status === "connecting"}>{status === "connecting" ? "Connecting…" : "Connect wallet"}</button>}<button className="marketplace-refresh" type="button" onClick={() => void refresh()} disabled={!lucid || loading} title={!lucid ? "Connect a wallet to refresh the orderbook" : undefined}>{loading ? "Loading…" : "Refresh"}</button></div>

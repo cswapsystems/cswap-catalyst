@@ -18,8 +18,8 @@ Demeter does not serve `/txs/{hash}/mints` directly (HTTP 400). For wallet
 History, the proxy fetches `/txs/{hash}/cbor` from the **same Demeter port**
 and derives the mint list locally. The asset browser reads on-chain metadata
 from the transaction metadata route. Demeter's Blockfrost port also has no
-IPFS routes: `BLOCKFROST_IPFS_PROJECT_ID` and the existing mint upload service
-remain separate until an IPFS replacement is configured.
+IPFS routes. New mints use the separate wallet-authorized S3 asset-file route;
+the IPFS gateway remains available to display previously minted assets.
 
 The manually run Preprod deployment and acceptance scripts use the same
 optional URL and key. The deferred `infra/offchain` indexer can use a

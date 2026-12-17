@@ -15,8 +15,8 @@ the hosted values, their visibility, and secret-handling rules. For Preprod,
 configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
 `BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
 and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The separate
-`BLOCKFROST_IPFS_PROJECT_ID` remains necessary while hosted mint uploads use
-the existing IPFS service. Set the URL and key together on the `preprod`
+`ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, and `ASSET_FILES_PUBLIC_BASE_URL`
+enable new mint uploads through S3 and CloudFront. Set the chain URL and key together on the `preprod`
 branch, preserving its other environment variables. Never place the key in
 the URL or a `NEXT_PUBLIC_` variable.
 
