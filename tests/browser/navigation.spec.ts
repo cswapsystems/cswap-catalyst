@@ -122,10 +122,11 @@ test("disconnected Marketplace and Swap provide readable next steps", async ({ p
     return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
   });
   await page.goto("/marketplace");
-  await expect(page.locator(".marketplace-toolbar-actions").getByRole("button", { name: "Connect wallet" })).toBeVisible();
-  await expect(page.locator(".marketplace-refresh")).toBeDisabled();
-  expect(await contrast(".marketplace-refresh")).toBeGreaterThanOrEqual(4.5);
-  expect(await contrast(".marketplace-empty")).toBeGreaterThanOrEqual(4.5);
+  await expect(page.getByRole("searchbox", { name: "Search listings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh listings" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Listings are unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+  expect(await contrast('button[aria-label="Refresh listings"]')).toBeGreaterThanOrEqual(4.5);
   await page.goto("/dex");
   await expect(page.locator(".swap-submit").getByRole("button", { name: "Connect wallet" })).toBeEnabled();
   expect(await contrast(".dex-empty")).toBeGreaterThanOrEqual(4.5);
