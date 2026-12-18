@@ -24,7 +24,7 @@ export default function PortfolioPositions() {
   const escrowAda = positions.reduce((sum, item) => sum + (item.deposit ?? BigInt(0)), BigInt(0));
   return <section className="portfolio-positions">
     <div className="section-heading"><h2>Your open positions</h2><button type="button" className="refresh-button" onClick={() => setRevision((value) => value + 1)} disabled={!lucid || loading}>Refresh positions</button></div>
-    {!lucid && <div className="wallet-assets-empty"><p>Connect your wallet to find its escrowed assets and liquidity positions.</p><button type="button" className="primary-button" disabled={status === "connecting"} onClick={() => void connect()}>Connect Eternl</button></div>}
+    {!lucid && <div className="wallet-assets-empty"><p>Connect your wallet to find its escrowed assets and liquidity positions.</p><button type="button" className="primary-button" disabled={status === "connecting"} onClick={() => void connect()}>Connect wallet</button></div>}
     {loading && <p role="status">Reading vaults, escrow, and liquidity positions…</p>}
     {current?.error && <p role="alert" className="form-message error-message">{current.error}</p>}
     {current && !current.error && <>

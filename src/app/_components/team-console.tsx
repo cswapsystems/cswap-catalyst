@@ -48,7 +48,7 @@ export default function TeamConsole() {
         { href: "/registry", title: "Asset approvals", description: "Review admission requests and approved assets." },
         { href: "/team/dex", title: "DEX controls", description: "Review pool launches and administer the factory." },
       ]} />
-      {!lucid && <div className="team-connect-callout"><strong>Connect an operator wallet</strong><span>Connect Eternl to load settlement capacity and review pending requests. Each action checks its required signer.</span><button type="button" className="primary-button" disabled={walletStatus === "connecting"} onClick={() => void connect()}>{walletStatus === "connecting" ? "Connecting…" : "Connect Eternl"}</button></div>}
+      {!lucid && <div className="team-connect-callout"><strong>Connect an operator wallet</strong><span>Connect wallet to load settlement capacity and review pending requests. Each action checks its required signer.</span><button type="button" className="primary-button" disabled={walletStatus === "connecting"} onClick={() => void connect()}>{walletStatus === "connecting" ? "Connecting…" : "Connect wallet"}</button></div>}
       <div className="team-console">
         <section className="team-overview">
           <div className="section-heading"><div><span className="section-kicker">Live settlement health</span><h2>Shared pool capacity</h2></div><button type="button" className="refresh-button" onClick={() => void refresh()} disabled={!lucid || loading}>{loading ? "Refreshing…" : "Refresh"}</button></div>

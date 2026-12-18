@@ -8,10 +8,17 @@ import { isOperatorIdentity } from "@/lib/operator-access";
 import { marketplaceDeployment, marketplaceTeamKey } from "@/lib/protocol/marketplace-deployment";
 import { registryIssuer } from "@/lib/asset-registry";
 import dexDeployment from "../../../dex-deployment.preprod.json";
+import { availableCardanoWallets, getCardanoWallet, preferredCardanoWallet, type AvailableWallet } from "@/lib/cardano-wallets";
+import type { RememberedWallet } from "@/lib/wallet-memory";
 
 type WalletContextValue = WalletSnapshot & {
   operatorAccess: "checking" | "allowed" | "denied";
-  connect: () => Promise<LucidEvolution | null>;
+  wallets: AvailableWallet[];
+  rememberedWallets: RememberedWallet[];
+  memoryStatus: "loading" | "ready" | "unavailable";
+  refreshWallets: () => void;
+  forgetWallet: (wallet: RememberedWallet) => Promise<void>;
+  connect: (key?: string) => Promise<LucidEvolution | null>;
   disconnect: () => void;
 };
 
@@ -20,7 +27,8 @@ const WalletContext = createContext<WalletContextValue | null>(null);
 export function WalletProvider({ children }: { children: ReactNode }) {
   const [session] = useState(() => createWalletSession({
     storage: () => window.localStorage,
-    extension: () => window.cardano?.eternl,
+    extension: getCardanoWallet,
+    defaultWallet: preferredCardanoWallet,
     initialize: async (api) => {
       const tools = await import("@lucid-evolution/lucid");
       const lucid = await tools.Lucid(createBrowserChainProvider(tools), "Preprod");
@@ -29,6 +37,36 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     },
   }));
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot);
+  const [wallets, setWallets] = useState<AvailableWallet[]>([]);
+  const [rememberedWallets, setRememberedWallets] = useState<RememberedWallet[]>([]);
+  const [memoryStatus, setMemoryStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const refreshWallets = () => setWallets(availableCardanoWallets());
+  useEffect(() => {
+    let cancelled = false;
+    const sync = async () => {
+      try {
+        if (snapshot.status === "connected" && snapshot.address && snapshot.walletKey) {
+          await fetch("/api/wallet-memory", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: snapshot.walletKey, name: snapshot.walletName, address: snapshot.address }) });
+        }
+        const response = await fetch("/api/wallet-memory", { credentials: "same-origin", cache: "no-store" });
+        if (!response.ok) throw new Error("Wallet memory unavailable.");
+        const data = await response.json() as { wallets?: RememberedWallet[] };
+        if (!cancelled) { setRememberedWallets(data.wallets ?? []); setMemoryStatus("ready"); }
+      } catch { if (!cancelled) setMemoryStatus("unavailable"); }
+    };
+    void sync();
+    return () => { cancelled = true; };
+  }, [snapshot.status, snapshot.address, snapshot.walletKey, snapshot.walletName]);
+  async function forgetWallet(wallet: RememberedWallet) {
+    const response = await fetch("/api/wallet-memory", { method: "DELETE", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(wallet) });
+    if (!response.ok) throw new Error("Unable to forget this wallet right now.");
+    const data = await response.json() as { wallets?: RememberedWallet[] };
+    setRememberedWallets(data.wallets ?? []);
+    if (snapshot.walletKey === wallet.key && snapshot.address === wallet.address) session.disconnect();
+    else {
+      try { if (window.localStorage.getItem(WALLET_STORAGE_KEY) === wallet.key) window.localStorage.removeItem(WALLET_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+    }
+  }
   const [access, setAccess] = useState<{ wallet: LucidEvolution; address: string; allowed: boolean } | null>(null);
   useEffect(() => {
     const { lucid, address, status } = snapshot;
@@ -61,18 +99,24 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     let timer: ReturnType<typeof setTimeout>;
     const restore = () => {
       if (session.getSnapshot().status !== "idle") return;
-      if (!window.cardano?.eternl && retries++ < 10) { timer = setTimeout(restore, 200); return; }
+      const detected = availableCardanoWallets();
+      setWallets(detected);
+      let saved: string | null = null;
+      try { saved = window.localStorage.getItem(WALLET_STORAGE_KEY); } catch { /* Storage may be unavailable. */ }
+      if ((detected.length === 0 || (saved && !getCardanoWallet(saved))) && retries++ < 10) { timer = setTimeout(restore, 200); return; }
       void session.restore();
     };
     timer = setTimeout(restore, 0);
     const storageChanged = (event: StorageEvent) => {
-      if (event.key === null || (event.key === WALLET_STORAGE_KEY && event.newValue !== "eternl")) session.cancel();
+      if (event.key === null || (event.key === WALLET_STORAGE_KEY && event.newValue !== session.getSnapshot().walletKey)) session.cancel();
     };
+    const focused = () => refreshWallets();
     window.addEventListener("storage", storageChanged);
-    return () => { clearTimeout(timer); window.removeEventListener("storage", storageChanged); session.cancel(); };
+    window.addEventListener("focus", focused);
+    return () => { clearTimeout(timer); window.removeEventListener("storage", storageChanged); window.removeEventListener("focus", focused); session.cancel(); };
   }, [session]);
 
-  return <WalletContext.Provider value={{ ...snapshot, operatorAccess, connect: session.connect, disconnect: session.disconnect }}>{children}</WalletContext.Provider>;
+  return <WalletContext.Provider value={{ ...snapshot, operatorAccess, wallets, rememberedWallets, memoryStatus, refreshWallets, forgetWallet, connect: session.connect, disconnect: session.disconnect }}>{children}</WalletContext.Provider>;
 }
 
 export function useWallet() {

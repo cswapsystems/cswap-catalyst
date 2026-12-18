@@ -96,7 +96,6 @@ export default function Cip25MintForm() {
     const validationErrors = validateRwaMetadata(form);
     if (validationErrors.length) return setError(validationErrors[0]);
     if (!image || !proof) return setError("An asset image and proof-of-authenticity PDF are required.");
-    if (!window.cardano?.eternl) return setError("Install Eternl, import the admin demo wallet, and switch it to Preprod.");
 
     setSubmitting(true);
     try {
