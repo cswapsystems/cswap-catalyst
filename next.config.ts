@@ -4,7 +4,10 @@ const nextConfig: NextConfig = {
   // Keep verification builds separate from a concurrently running dev server.
   distDir: process.env.CSWAP_NEXT_DIST_DIR || ".next",
   // Keep CML beside its WASM file when the server decodes confirmed mints.
-  serverExternalPackages: ["@anastasia-labs/cardano-multiplatform-lib-nodejs"],
+  serverExternalPackages: ["@anastasia-labs/cardano-multiplatform-lib-nodejs", "@emurgo/cardano-message-signing-nodejs", "@lucid-evolution/sign_data"],
+  outputFileTracingIncludes: {
+    "/api/asset-files/upload": ["./node_modules/@emurgo/cardano-message-signing-nodejs/cardano_message_signing_bg.wasm"],
+  },
   // Lucid's browser packages ship WebAssembly modules. Amplify's supported
   // Next.js 15 builder uses webpack, where WASM must be enabled explicitly.
   webpack(config) {

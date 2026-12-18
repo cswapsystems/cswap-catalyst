@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as lucid from "@lucid-evolution/lucid";
 import { assetMediaUrl } from "../src/lib/asset-uri.ts";
+import { verifyWalletUpload } from "../src/lib/asset-upload-auth.ts";
 import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "../src/lib/asset-upload.ts";
 
 test("hosted origin check survives a reverse proxy without trusting arbitrary origins", () => {
@@ -63,6 +64,10 @@ test("wallet upload signature is bound to file hash, network and expiry", async 
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("mainnet", "https://app.example.com", address, "image", hash, expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", hash, expires + 1)), false);
+  const input = { address, payload, ...signature };
+  assert.equal(verifyWalletUpload(input), true);
+  assert.equal(verifyWalletUpload({ ...input, payload: uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires) }), false);
+  assert.equal(verifyWalletUpload({ ...input, address: "invalid" }), false);
 });
 
 test("asset views accept HTTPS media and keep legacy IPFS reads", () => {

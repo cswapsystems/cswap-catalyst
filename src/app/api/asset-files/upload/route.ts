@@ -4,7 +4,6 @@ import { detectMediaType, hasAllowedUploadFields, isUploadKind, MAX_FILE_BYTES, 
 import { isRwaManifestDocument } from "@/lib/rwa-metadata";
 
 export const runtime = "nodejs";
-const chain = "preprod" as const;
 const hostedOrigin = "https://preprod.d1g3uigoyq3hsb.amplifyapp.com";
 
 export async function POST(request: Request) {
@@ -34,14 +33,6 @@ export async function POST(request: Request) {
   }
   const expires = Number(expiresText), now = Date.now();
   if (expires < now || expires > now + 5 * 60_000) return Response.json({ error: "Upload authorization has expired." }, { status: 401 });
-  const { getAddressDetails, verifyData } = await import("@lucid-evolution/lucid");
-  let details: ReturnType<typeof getAddressDetails>;
-  try { details = getAddressDetails(address); }
-  catch { return Response.json({ error: "Invalid wallet address." }, { status: 401 }); }
-  if (details.networkId !== 0 || details.paymentCredential?.type !== "Key" || details.address.bech32 !== address) {
-    return Response.json({ error: "A payment-key wallet on this network is required." }, { status: 401 });
-  }
-
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mediaType = detectMediaType(kind, bytes, isRwaManifestDocument);
   if (!mediaType) {
@@ -58,10 +49,9 @@ export async function POST(request: Request) {
   }
   const digest = createHash("sha256").update(bytes).digest();
   const sha256 = digest.toString("hex");
-  const payload = uploadAuthorizationPayload(chain, origin, address, kind, sha256, expires);
-  let authorized = false;
-  try { authorized = verifyData(details.address.hex, details.paymentCredential.hash, payload, { signature, key }); }
-  catch { /* Invalid COSE signature. */ }
+  const { verifyWalletUpload } = await import("@/lib/asset-upload-auth");
+  const payload = uploadAuthorizationPayload("preprod", origin, address, kind, sha256, expires);
+  const authorized = verifyWalletUpload({ address, payload, signature, key });
   if (!authorized) return Response.json({ error: "Wallet upload signature is invalid." }, { status: 401 });
 
   const objectKey = storageObjectKey(kind, sha256, mediaType);
