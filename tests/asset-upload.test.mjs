@@ -3,10 +3,21 @@ import test from "node:test";
 import * as lucid from "@lucid-evolution/lucid";
 import { assetMediaUrl } from "../src/lib/asset-uri.ts";
 import { verifyWalletUpload } from "../src/lib/asset-upload-auth.ts";
-import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "../src/lib/asset-upload.ts";
+import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadDefaults, uploadOriginIsAllowed } from "../src/lib/asset-upload.ts";
+
+test("only hosted Preprod receives the Preprod storage and origin defaults", () => {
+  const defaults = uploadDefaults("preprod", "preprod");
+  assert.equal(defaults.origin, "https://preprod.d1g3uigoyq3hsb.amplifyapp.com");
+  assert.equal(storageBaseUrl(defaults.publicBase), defaults.publicBase);
+  assert.equal(uploadDefaults("mainnet", "preprod"), undefined);
+  assert.equal(uploadDefaults("mainnet", "mainnet"), undefined);
+  assert.equal(uploadDefaults("preprod", "main"), undefined);
+  assert.equal(uploadDefaults("preprod"), undefined);
+});
 
 test("hosted uploads require the configured public origin behind a reverse proxy", () => {
   const internalUrl = "http://127.0.0.1:3000/api/asset-files/upload";
+  assert.equal(uploadOriginIsAllowed(null, internalUrl, true, "https://app.example.com"), false);
   assert.equal(uploadOriginIsAllowed("https://app.example.com", internalUrl, true, "https://app.example.com"), true);
   assert.equal(uploadOriginIsAllowed("https://attacker.example", internalUrl, true, "https://app.example.com"), false);
   assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, true, undefined), false);
@@ -64,6 +75,7 @@ test("wallet upload signature is bound to file hash, network and expiry", async 
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", hash, expires + 1)), false);
   const input = { address, networkId: 0, payload, ...signature };
   assert.equal(verifyWalletUpload(input), true);
+  assert.equal(verifyWalletUpload({ ...input, address: "invalid" }), false);
   assert.equal(verifyWalletUpload({ ...input, networkId: 1 }), false);
   assert.equal(verifyWalletUpload({ ...input, payload: uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires) }), false);
 });

@@ -1,6 +1,17 @@
 export type UploadKind = "image" | "proof" | "metadata";
 export type MediaType = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "application/json";
 
+// Only the hosted Preprod branch has provisioned defaults.
+export function uploadDefaults(network: "preprod" | "mainnet", branch?: string) {
+  if (network !== "preprod" || branch !== "preprod") return undefined;
+  return {
+    bucket: "cswap-rwa-assets-preprod-515048575435",
+    region: "us-west-1",
+    publicBase: "https://d28l3jttcey18e.cloudfront.net",
+    origin: "https://preprod.d1g3uigoyq3hsb.amplifyapp.com",
+  };
+}
+
 export function storageBaseUrl(value: string | undefined): string {
   if (!value) throw new Error("ASSET_FILES_PUBLIC_BASE_URL is required.");
   const url = new URL(value);

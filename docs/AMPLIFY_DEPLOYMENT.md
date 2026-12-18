@@ -14,9 +14,9 @@ The canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) lists
 the hosted values, their visibility, and secret-handling rules. For Preprod,
 configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
 `BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
-and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The separate
+and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The hosted Preprod branch has defaults for signed uploads.
 `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, `ASSET_FILES_PUBLIC_BASE_URL`, and `ASSET_FILES_ALLOWED_ORIGIN`
-enable new mint uploads through S3 and CloudFront. Set the chain URL and key together on the `preprod`
+override those defaults. Amplify passes `AWS_BRANCH` to the server to scope them to Preprod. Set the chain URL and key together on the `preprod`
 branch, preserving its other environment variables. Never place the key in
 the URL or a `NEXT_PUBLIC_` variable.
 
