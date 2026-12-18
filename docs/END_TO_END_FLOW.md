@@ -2,7 +2,7 @@
 
 This is the end-to-end Preprod flow for original RWA minting, fractional ownership, asset-registry admission, shared-pool liquidity, Instant Sell, direct listings, pool-owned inventory, and the separate three-party FT DEX bootstrap.
 
-Current deployment identities and verification boundaries are recorded in the [2026-09-25 redeployment report](PREPROD_REDEPLOYMENT_2026-09-25.md). Diagrams describe protocol flows, not live balances or proof of hosted publication. Indexer deployment is deferred.
+Current deployment identities are in the [Marketplace](../marketplace-deployment.preprod.json) and [DEX](../dex-deployment.preprod.json) manifests; the [2026-09-25 report](PREPROD_REDEPLOYMENT_2026-09-25.md) is historical. Diagrams describe protocol flows, not live balances or proof of hosted publication. Indexer deployment is deferred.
 
 ## Legend
 
@@ -20,7 +20,7 @@ Current deployment identities and verification boundaries are recorded in the [2
 ~~~text
                              ORIGINATION
 
-[Issuer wallet] -- mint --> <one-shot NFT policy> --> [Original RWA NFT]
+[Minter wallet] -- mint --> <one-shot NFT policy> --> [Original RWA NFT]
                                                         |
        +------------------------------------------------+--------------------------------------+
        |                                                |                                      |
@@ -40,18 +40,30 @@ Direct listing / purchase                    Fractional ownership               
        +------------------------- list / buy -----------+----------------------> [Approved exact asset unit]
 ~~~
 
-An asset is always the exact policy ID plus asset name. A ticker or display name is not an asset identity.
+An asset is always the exact policy ID plus asset name. A ticker or display name is not an asset identity. The issuer's separate off-chain register determines legal ownership for newly minted RWA assets; holding or trading a token does not by itself update that register.
 
 ## 2. Mint and fractionalize
 
 ~~~text
-[Issuer wallet]
+[Minter wallet]
    |
-   | 1. Choose a one-shot seed, name, and CIP-25 metadata.
+   | 1. Enter public asset and issuer details; approve publication of an image
+   |    and redacted proof PDF. The connected payment-key wallet signs a CIP-8
+   |    authorization for each file and the generated JSON manifest.
    v
-<multi_nft_policy> -- mints one original RWA NFT --> [Issuer or owner wallet]
+{Next asset-file upload route} -- checksum + conditional write --> [Private S3]
+   |                                                       |
+   |                                                       v
+   |                                         [CloudFront HTTPS files]
+   |                                         digest-named image, PDF, manifest
    |
-   | 2. Optional: My assets > Fractionalize.
+   | 2. Build CIP-25 label 721 with image and evidence URLs,
+   |    rwaManifest URI and rwaManifestSha256.
+   |    Select an ADA-only one-shot seed and sign the mint transaction.
+   v
+<multi_nft_policy> -- mints one original RWA NFT --> [Minter wallet]
+   |
+   | 3. Optional: My assets > Fractionalize.
    v
 <ft_policy> -- mints declared fraction supply --> [Owner holds fraction tokens]
    |
@@ -68,6 +80,8 @@ An asset is always the exact policy ID plus asset name. A ticker or display name
 ~~~
 
 The vault preserves the link between the original NFT and its fractions. Combining requires the validator to see the full-supply burn before it releases the original NFT.
+
+The public `cswap.rwa-manifest/v2` JSON identifies the issuer's off-chain register as the legal ownership record. The mint form does not authenticate the declared issuer, write that register, or approve the asset in the on-chain registry. Uploads happen before mint submission and may remain public if signing is cancelled. New assets use HTTPS; old IPFS references remain readable through the legacy gateway. The [metadata architecture](ASSET_METADATA_STORAGE.md) describes the exact trust and deployment boundaries.
 
 ## 3. Request an asset for the shared pool, then approve it
 
@@ -98,7 +112,7 @@ The vault preserves the link between the original NFT and its fractions. Combini
                          └--> [Refund ADA deposit]
 ~~~
 
-Registry approval is an independent issuer approval record, not the acquisition gate. The current Team acquisition builder and validators use the pool's on-chain exact-asset prices, not registry membership. Approval does not automatically post prices; off-chain quantity/activity limits add separate operator controls.
+Registry approval is an independent issuer approval record, not the acquisition gate or legal ownership register. The current Team acquisition builder and validators use the pool's on-chain exact-asset prices, not registry membership. Approval does not automatically post prices. There is no current off-chain quantity/activity limit service.
 
 ## 4. Create the reserve pool and add reserves
 
@@ -148,7 +162,7 @@ Deposits mint LP shares against cash plus inventory acquisition cost and allow o
    |
    | Seller may cancel before acceptance.
    v
-[Authorized batcher / Team wallet]
+[Authorized batcher wallet]
    |
    | ==> Check posted price, exact unit, current UTxOs,
    |     seller minimum, valuation, bid, resale ask, inventory risk,
@@ -163,7 +177,7 @@ Deposits mint LP shares against cash plus inventory acquisition cost and allow o
                             cost += bid, value += ask, count += 1                  at the posted ask
 ~~~
 
-The seller accepts a minimum payout, not a completed sale. At `/team/inventory`, the operator posts on-chain buy/sell ratios in quote-asset base units. `/team` rechecks pool prices, the seller minimum and available cash before acquisition. The seller receives the posted bid plus its original ADA buffer; pool cash falls by the bid only, while the batcher funds the new inventory ADA. Archive the approval, input references, prices and confirmed hash. Prices and reserve accounting are validator-enforced. No quantity caps or activity switches remain; removing an on-chain entry stops new acquisitions for that asset.
+The seller accepts a minimum payout, not a completed sale. At `/team/inventory`, the pool administrator posts on-chain buy/sell ratios in quote-asset base units. The separate batcher at `/team` rechecks pool prices, the seller minimum and available cash before acquisition; the batcher cannot publish or reprice quotes. The seller receives the posted bid plus its original ADA buffer; pool cash falls by the bid only, while the batcher funds the new inventory ADA. Archive the approval, input references, prices and confirmed hash. Prices and reserve accounting are validator-enforced. No quantity caps or activity switches remain; removing an on-chain entry stops new acquisitions for that asset.
 
 ### Reserve-protection boundary
 
@@ -241,7 +255,8 @@ The DEX price follows its constant-product reserves. Shared-pool Instant Sell is
 | Registry administrator | Registry admin wallet and asset_registry_request | Approve/reject requests and update registry | Use ticker instead of exact asset unit |
 | LP | LP wallet and LP policy | Add reserves, burn shares for cash, complete final exit | Treat inventory ask value as withdrawable cash |
 | DEX Team creator | Configured `factory_state` admin wallet | Review a funded FT escrow and sign the separate pool-creation transaction | Substitute the FT provider or liquidity provider role |
-| Batcher | Authorized batcher wallet | Post buy/sell ratios and acquire Instant Sell listings | Bypass posted prices or the reserve floor; review quantity and inventory exposure manually |
+| Pool administrator | Configured admin wallet | Post/remove buy/sell ratios, reprice inventory and control reserves | Treat posted prices as registry or legal ownership approval |
+| Batcher | Authorized batcher wallet | Acquire eligible Instant Sell listings at posted prices | Post or reprice quotes, bypass the reserve floor, or omit manual inventory review |
 | Buyer | Buyer wallet | Buy direct or pool-owned inventory | Sign a transaction built from stale UTxOs |
 
 ## Read before signing

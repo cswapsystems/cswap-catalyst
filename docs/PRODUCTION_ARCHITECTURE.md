@@ -7,8 +7,36 @@ CSWAP has three separate on-chain systems. Their assets, price authority, LP tok
 | System | User surface | Price authority | State model |
 | --- | --- | --- | --- |
 | Fractionalization | `/mint`, `/fractionalize` | None | A vault holds one original asset while a fixed FT supply circulates. |
-| Marketplace shared pool | `/marketplace`, `/my-assets`, `/team`, `/portfolio/reserves` | Team batcher posts on-chain buy/sell ratios | A reserve pool holds cash, LP supply, protected reserve, inventory cost/ask/count and closing state. |
+| Marketplace shared pool | `/marketplace`, `/my-assets`, `/team`, `/portfolio/reserves` | Administrator posts on-chain buy/sell ratios | A reserve pool holds cash, LP supply, protected reserve, inventory cost/ask/count and closing state. |
 | Fraction DEX | `/dex` | AMM reserve ratio | A factory authenticates many pool UTxOs at one shared AMM address. |
+
+## RWA issuance, metadata, and legal ownership
+
+The current mint path creates one original native NFT with a one-shot policy and CIP-25 label 721 metadata. It does **not** mint a CIP-68 reference NFT or update an on-chain metadata datum. The public metadata design follows the off-chain JSON pointer pattern used by Solana token metadata, expressed using Cardano's CIP-25 fields. See [public asset metadata and evidence](ASSET_METADATA_STORAGE.md) for the schema and deployment procedure.
+
+```text
+Minter wallet ── CIP-8 signData (image, redacted PDF, manifest) ──► Next upload route
+                                                               │ validate origin, network,
+                                                               │ signature, hash, type, size
+                                                               ▼
+                                                private, versioned S3 bucket
+                                                               │ CloudFront origin access
+                                                               ▼
+                                                  public HTTPS, digest-named files
+
+Minter wallet ── signs one-shot mint ──► Cardano CIP-25 record
+                                        image + public evidence URLs
+                                        rwaManifest URI + rwaManifestSha256
+
+Issuer's controlled legal register ── legal ownership record (outside this app)
+Asset registry UTxO ──────────────── separate exact-asset issuer approval
+```
+
+The JSON schema is `cswap.rwa-manifest/v2`. It names the issuer's off-chain register as the legal ownership record and describes the token as a public reference. Its image and public proof URLs carry SHA-256 hashes; CIP-25 commits to the exact manifest bytes. Token possession, a self-declared issuer name, a successful upload, or registry approval does not itself update or verify the legal register. The current mint form accepts a connected payment-key wallet and has no issuer identity check or integration with that register. Confidential ownership, KYC, and unredacted documents stay outside the public upload path.
+
+The upload endpoint accepts a five-minute CIP-8 authorization bound to network, public app origin, payment-key address, file kind, and digest. The server verifies the COSE signature and writes only to `assets/<kind>/<sha256>.<extension>`. S3 is private; CloudFront can read that prefix, and the Amplify compute role can only write it. Preprod has a WAF rule limiting upload POSTs to 30 per IP per five minutes. New asset views resolve HTTPS URLs; a read-only IPFS gateway remains for old records. An abandoned mint can leave uploaded public files. S3 versioning preserves earlier bytes but is not Object Lock retention.
+
+Preprod's asset storage and WAF are deployed, its scoped role is attached, and a signed synthetic image was uploaded and read back from CloudFront with a matching digest. A complete mint with a real CIP-30 browser wallet, PDF and manifest still needs acceptance testing. Mainnet asset storage, edge policy, exact allowed public origin, and compute role are **not** provisioned; the Mainnet route returns a configuration error until those are supplied.
 
 ## Marketplace and shared-pool settlement
 
@@ -57,7 +85,8 @@ The 14-field reserve datum tracks identities, authorities, quote asset, posted p
 | --- | --- | --- |
 | Registry administrator | Approves or revokes exact asset units in the independent approval record | `/registry` |
 | Asset requester | Creates a cancellable one-or-more-asset admission request | `/portfolio/asset-requests` |
-| Batcher | Posts ratios, acquires Instant Sell listings and reprices inventory | `/team`, `/team/inventory` |
+| Pool administrator | Posts ratios, reprices inventory and controls reserves | `/team/inventory`, `/team/controls` |
+| Batcher | Acquires eligible Instant Sell listings at posted prices | `/team` |
 | Liquidity provider | Adds quote reserve, burns LP shares or completes final exit | `/portfolio/reserves` |
 | Marketplace user | Creates/manages listings in Portfolio; buys public listings in Marketplace | `/my-assets`, `/portfolio/orders`, `/marketplace` |
 
@@ -96,9 +125,9 @@ For a tADA pair, the owner buffer forms part of the final ADA reserve and the LP
 
 Marketplace and DEX deployments have independent public manifests. A manifest contains public addresses, policy IDs, and transaction identifiers; it must never contain wallet seeds, Blockfrost secrets, or batcher private keys.
 
-Marketplace and DEX were freshly deployed on 2026-09-25; see the [deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md). That DEX deployment uses the earlier single-settlement bootstrap. The local three-stage blueprint has different script hashes and requires a reviewed replacement before signing; old positions do not migrate automatically. A deployed script cannot be modified in place. Verify the hosted commit separately from on-chain deployment.
+The current Preprod identities are recorded in [the Marketplace manifest](../marketplace-deployment.preprod.json) and [the DEX manifest](../dex-deployment.preprod.json), including superseded deployments. The DEX has been redeployed for the three-stage FT bootstrap after the historical [2026-09-25 deployment](PREPROD_REDEPLOYMENT_2026-09-25.md). Old listings, offers and pools do not migrate automatically. A deployed script cannot be modified in place; verify the hosted commit and current blueprint hashes separately from the on-chain deployment.
 
-The current request-enabled registry was reused unchanged in the latest deployment. Older basic registries cannot gain `RegisterMany` in place; any replacement requires explicit approval and reviewed entries. Indexer cloud deployment is deferred, and the active AWS account/region/stack must be confirmed before resuming. Operator-limit S3 storage is a separate application requirement.
+The current request-enabled registry was reused unchanged in the latest deployment. Older basic registries cannot gain `RegisterMany` in place; any replacement requires explicit approval and reviewed entries. The Preprod Amplify app and asset-storage stacks are confirmed in the `cswap-catalyst` AWS account; the separate indexer target remains unconfirmed and its cloud deployment is deferred. Public RWA metadata storage is independent of the retired operator price book.
 
 ## Operational controls
 

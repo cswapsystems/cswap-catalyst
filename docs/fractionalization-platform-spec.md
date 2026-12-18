@@ -8,13 +8,18 @@
 | **Target chain** | Cardano, Plutus V3 |
 | **Audience** | Engineering, security review, external audit |
 
-> **Implementation status — September 2026:** This remains a design draft, not
+> **Implementation status — December 2026:** This remains a future design draft, not
 > a deployment specification. The current source of truth for implemented
 > contracts is [Production architecture](PRODUCTION_ARCHITECTURE.md),
 > [Contract guide](CONTRACTS_GUIDE.md), and the DEX contract guides. In
 > particular, the repository contains an interim direct shared-address AMM and
 > three-party FT bootstrap that targets Preprod; it does not yet implement the order-batched
-> DEX described in §9.2–§9.4. No mainnet or audit readiness is implied.
+> DEX described in §9.2–§9.4. The CIP-68 reference NFT, curator-controlled
+> mutable metadata, and batch mint service in §5 are also proposals. Current
+> original RWA issuance uses one-shot CIP-25 NFTs, a SHA-256 committed public
+> HTTPS manifest, and the issuer's separate off-chain legal ownership register;
+> see [metadata architecture](ASSET_METADATA_STORAGE.md). No mainnet or audit
+> readiness is implied.
 
 ---
 
@@ -154,14 +159,14 @@ Retrofitting permissioned transfers into a plain-native-token design is expensiv
 
 | CIP | Use |
 |---|---|
-| **CIP-25** | Metadata for externally compatible NFTs. |
+| **CIP-25** | Implemented original-NFT metadata, including an HTTPS manifest pointer and digest. |
 | **CIP-27** | Royalty token (asset label 777). Subject to **D4**. |
 | **CIP-30 / CIP-45** | Wallet connection (browser extension / mobile peer-connect). |
 | **CIP-31** | Reference inputs — read Vault state without spending it. |
 | **CIP-32** | Inline datums — Vault and listing state readable without datum resolution. |
 | **CIP-33** | Reference scripts — validators stored once on-chain, referenced by every transaction. Essential given transaction size limits. |
 | **CIP-67** | Asset name label prefixes. |
-| **CIP-68** | Datum metadata standard. Reference NFT `(100)`, user token `(222)` NFT / `(444)` RFT. |
+| **CIP-68** | Proposed future datum metadata standard. Reference NFT `(100)`, user token `(222)` NFT / `(444)` RFT are not minted by the current issuance flow. |
 
 Label hex encodings (`(100)` → `000643b0`, `(222)` → `000de140`, `(333)` → `0014df10`, `(444)` → `001bc280`) must be verified against CIP-67 at implementation time rather than trusted from this document.
 
@@ -180,6 +185,8 @@ These are consensus parameters and may change. Validators must not hardcode them
 ---
 
 ## 5. Component: Minting Service
+
+**Current implementation boundary:** The browser mints one original native NFT under the one-shot policy and attaches CIP-25 label 721 metadata. Before minting, it stores a public image, redacted proof PDF, and `cswap.rwa-manifest/v2` JSON at digest-named HTTPS URLs. The CIP-25 record includes `rwaManifest` and `rwaManifestSha256`. The connected wallet signs each upload and the mint separately. The proposed CIP-68 reference token, curator mutation path, and batch service below are not implemented. Current minting does not write or verify the issuer's off-chain legal register, authenticate the declared issuer, or auto-approve the token in the on-chain asset registry. For the implemented path, use [production architecture](PRODUCTION_ARCHITECTURE.md) and [public metadata](ASSET_METADATA_STORAGE.md).
 
 ### 5.1 Requirements
 
@@ -645,7 +652,7 @@ P3 is not optional and must not be deferred past P2's growth. Shipping fractiona
 |---|---|---|---|---|
 | D1 | Vault topology | Datum-discriminated; launch per-asset | Product | Open |
 | D2 | Forced exit mechanism | Buyout auction | Product / Legal | Open |
-| D3 | Build vs. route DEX | Route in v1; evaluate the interim own DEX separately | Engineering / Product | Implementation complete; Preprod deployment pending |
+| D3 | Build vs. route DEX | Route in v1; evaluate the interim own DEX separately | Engineering / Product | Interim AMM deployed on Preprod; proposed batched DEX remains open |
 | D4 | Royalty enforcement | Enforce on own policies only | Product | Open |
 | D5 | Transfer restrictions | Legal opinion required before FT policy freeze | Legal | **Blocking** |
 

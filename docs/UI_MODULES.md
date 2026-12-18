@@ -12,7 +12,7 @@ Existing working URLs remain available. `/list` and the retired demo `/liquidate
 | Protocol (More) | `/protocol`, `/asset-registry`, `/vault` | Public statistics, admission and custody inspection. |
 | Portfolio | `/my-assets`, `/portfolio/positions`, `/portfolio/orders`, `/portfolio/asset-requests`, `/portfolio/reserves`, `/wallet`, `/history` | Wallet holdings, positions, owned listings, owner asset-support requests, shared reserve LP actions, wallet details and activity. |
 | DEX | `/dex`, `/dex/pools`, `/dex/liquidity`, `/dex/launch` | Swaps, public pool prices/liquidity, LP deposits/withdrawals, and three-party bootstrap. |
-| Create | `/mint`, `/fractionalize` | Mint metadata-backed tokens or split/combine ownership. Minting does not imply registry admission or independent verification. |
+| Create | `/mint`, `/fractionalize` | Mint one-shot CIP-25 originals with public HTTPS evidence, or split/combine tokens. Minting does not imply registry admission, issuer verification or a legal-register update. |
 | Operations | `/team`, `/team/inventory`, `/registry`, `/team/controls`, `/team/dex`, `/team/recovery`, `/wallets` | Issuer request approval, on-chain prices and inventory, pool configuration, three-party DEX bootstrap review, factory administration, recovery, and the connected Team wallet. |
 
 ## Portfolio data
@@ -26,6 +26,8 @@ Open positions read vaults, direct listings, Instant Sell requests, bootstrap of
 Each source reports its own failure; unavailable sources must not be interpreted as zero positions. The escrow ADA total includes owned listings, requests, FT-owner bootstrap buffers and LP ADA deposited into funded bootstrap escrows. It excludes wallet cash, vault deposits and LP reserve value. Bootstrap ADA becomes pool liquidity when the Team creates the pool; funded contributions are not cancellable.
 
 Listings & requests uses owner-specific instructions and omits the public pool-inventory book. Counts show an unavailable marker until wallet data loads successfully; refresh is disabled without a connection. The Marketplace retains its buying view and explains that newly issued tokens reference an issuer-controlled legal ownership register.
+
+Create asks the minter to approve publication of the image and redacted proof PDF. The wallet signs three short-lived upload authorizations (image, PDF and generated JSON manifest), then signs the mint transaction. The asset browser and Portfolio display HTTPS images and attachments from the CIP-25 record, while legacy IPFS links remain readable. The public manifest declares the issuer's off-chain register as the legal ownership record; the app does not update that register when a token moves. See [metadata architecture](ASSET_METADATA_STORAGE.md) for the storage and verification boundaries.
 
 This is a current-state view of configured deployments, not a historical indexer. LP-funded bootstrap escrows remain on-chain until the Team creates the pool; Portfolio identifies the open and funded states separately. Activity history remains the existing limited classifier.
 

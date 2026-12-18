@@ -25,6 +25,24 @@ This is a single-administrator system. One person can decide listings for the
 registry, pricing, treasury transfers and protocol availability. A batcher can
 delay, omit or reorder eligible fills. Users should understand both dependencies.
 
+## Public metadata and the legal register
+
+New original RWA NFTs use CIP-25 metadata with an HTTPS `rwaManifest` pointer and
+`rwaManifestSha256` commitment. The `cswap.rwa-manifest/v2` document declares
+the issuer's off-chain register as the legal ownership record and the token as
+a public reference. Public image, redacted proof and manifest files are stored
+by digest in S3 and served through CloudFront. Preprod has this storage and an
+upload rate limit; Mainnet storage and its exact allowed public origin are not
+yet configured. See [metadata architecture](ASSET_METADATA_STORAGE.md).
+
+The current mint form accepts any connected payment-key wallet. Its CIP-8 upload
+signature proves control of that key and file digest; it does not authenticate
+the named issuer, validate the evidence, write the legal register or establish
+that a token transfer changes legal ownership. Before Mainnet issuance or
+trading is presented as an ownership transfer, define issuer onboarding,
+document approval, register reconciliation, transfer terms and the responsible
+operator. Registry approval remains a separate exact-token decision.
+
 ## Wallet setup
 
 Use two independent signing identities at minimum. The recommended setup uses

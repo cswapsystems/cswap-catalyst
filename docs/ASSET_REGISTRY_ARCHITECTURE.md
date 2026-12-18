@@ -17,6 +17,8 @@ DEX pools ──────────────── AMM reserves, NOT reg
 
 The registry records issuer approval of an exact `(policy_id, asset_name)` pair. It does **not** prove ownership, asset quality, legal compliance, or supported mint provenance on-chain. Approval does not create a shared-pool price, authorize Instant Sell settlement, or gate direct Marketplace listings. Current `shared_reserve_pool` and `marketplace_listing_escrow` validators do not require a registry reference input; settlement uses posted on-chain pool prices. DEX pricing follows pool reserves. There is no current per-asset buy/sell flag, policy-wide approval, quantity cap, or off-chain operator price book.
 
+Newly minted RWA NFTs also carry CIP-25 public metadata with an HTTPS `rwaManifest` URI and `rwaManifestSha256` commitment. That manifest declares the **issuer's off-chain register** as the legal ownership record. These are three different records: the public manifest describes a claimed asset, the issuer-controlled legal register determines legal ownership, and this on-chain registry records approval of an exact token unit. A mint or manifest upload does not register the token here, and registration does not synchronize the legal register or verify the public documents. The current mint form allows any connected payment-key wallet to declare issuer details; issuer identity review is part of the separate approval process, not a mint-policy guarantee. See [public asset metadata](ASSET_METADATA_STORAGE.md).
+
 ## State and deployment identity
 
 The active `asset_registry` Plutus V3 validator is parameterized by the registry identity asset and issuer payment verification-key hash. One state UTxO at its derived script address holds exactly one identity NFT and an inline datum:

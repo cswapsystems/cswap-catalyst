@@ -150,6 +150,13 @@ validator proves that the full supply was burned before releasing the NFT.
 `stt_one_shot` is archived source history, not part of the current build or
 deployment set. See [Validator inventory](VALIDATOR_INVENTORY.md).
 
+The original NFT's CIP-25 label 721 record points to the public HTTPS
+`cswap.rwa-manifest/v2` JSON and records its SHA-256 digest. The mint policy
+controls native-asset supply; it does not verify the manifest, issuer identity,
+supporting PDF, legal ownership, or registry approval. The issuer's off-chain
+register is the declared legal ownership record. See [public metadata
+architecture](ASSET_METADATA_STORAGE.md) for the upload and trust boundaries.
+
 ## 4. Marketplace shared data types
 
 The most important types are:
