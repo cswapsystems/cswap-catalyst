@@ -147,8 +147,19 @@ still uses that previous deployment. Both deployments share the same registry.
 
 The deployment locked 20 tADA in the reserve and 90.15575 tADA in script
 references. Fees totaled 1.85175 tADA. The new pool started with no LP shares,
-prices or inventory. The batcher needs its own test ADA for execution.
+prices or inventory.
+
 The new vault script is used on the first split. It has no global bootstrap
 transaction. Existing vaults retain their original contract. Before publishing,
 test a separate client with the new addresses and arrange access to legacy
 positions. Do not direct users with existing positions to the new validators.
+
+## Preprod funding on 18 December 2026
+
+The Team wallet [funded the batcher and pool](https://preprod.cardanoscan.io/transaction/40cd394c1ca729939fddd1e8ab28fa9e502331eada2ac5ef06fb712ec1e58eb1)
+in block 5543127. The batcher received 30 tADA and the pool received 100 tADA.
+The fee was 0.572402 tADA.
+
+The first deposit issued 120,000,000 LP units to the Team wallet. The pool
+held 120 tADA including the 20 tADA protected reserve. No prices were posted.
+The original pool still held 5,020 tADA.

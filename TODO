@@ -9,10 +9,12 @@ records. See docs/TODO for the wallet and database backlog.
 [x] Validate the three proposed Mainnet addresses and distinct payment keys locally.
 [x] Derive Marketplace script addresses for Mainnet without the Preprod address guard.
 [x] Add a read-only Mainnet Marketplace plan using a verified Admin output.
+[x] Fund the Preprod batcher with 30 tADA and deposit 100 tADA into the new
+    shared pool. Verify the Team wallet's LP shares and protected reserve.
 
 [ ] Complete Preprod acceptance on a separate client. Keep the current site
-    and existing positions accessible. Fund the test batcher, seed liquidity,
-    post prices and test settlement, repricing, LP exits, P2P, DEX and vault
+    and existing positions accessible. Post administrator-approved prices
+    and test settlement, repricing, LP exits, P2P, DEX and vault
     redemption with real wallets. Include account and network switching.
 [ ] Review the contracts independently and rehearse key loss, pause and
     recovery procedures. Confirm the intended signers control all three wallets.
