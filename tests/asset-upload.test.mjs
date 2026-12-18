@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as lucid from "@lucid-evolution/lucid";
 import { assetMediaUrl } from "../src/lib/asset-uri.ts";
-import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError } from "../src/lib/asset-upload.ts";
+import { verifyWalletUpload } from "../src/lib/asset-upload-auth.ts";
+import { detectMediaType, hasAllowedUploadFields, MAX_UPLOAD_BYTES, safeFilename, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "../src/lib/asset-upload.ts";
+
+test("hosted uploads require the configured public origin behind a reverse proxy", () => {
+  const internalUrl = "http://127.0.0.1:3000/api/asset-files/upload";
+  assert.equal(uploadOriginIsAllowed("https://app.example.com", internalUrl, true, "https://app.example.com"), true);
+  assert.equal(uploadOriginIsAllowed("https://attacker.example", internalUrl, true, "https://app.example.com"), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, true, undefined), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, false, undefined), true);
+});
 
 test("Content-Length is required and capped before parsing", () => {
   assert.equal(uploadLengthError(null)?.status, 411);
@@ -53,6 +62,10 @@ test("wallet upload signature is bound to file hash, network and expiry", async 
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("mainnet", "https://app.example.com", address, "image", hash, expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", hash, expires + 1)), false);
+  const input = { address, networkId: 0, payload, ...signature };
+  assert.equal(verifyWalletUpload(input), true);
+  assert.equal(verifyWalletUpload({ ...input, networkId: 1 }), false);
+  assert.equal(verifyWalletUpload({ ...input, payload: uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires) }), false);
 });
 
 test("asset views accept HTTPS media and keep legacy IPFS reads", () => {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { chain } from "@/lib/cardano-network";
-import { detectMediaType, hasAllowedUploadFields, isUploadKind, MAX_FILE_BYTES, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError } from "@/lib/asset-upload";
+import { detectMediaType, hasAllowedUploadFields, isUploadKind, MAX_FILE_BYTES, storageBaseUrl, storageObjectKey, uploadAuthorizationPayload, uploadLengthError, uploadOriginIsAllowed } from "@/lib/asset-upload";
 import { isRwaManifestDocument } from "@/lib/rwa-metadata";
 
 export const runtime = "nodejs";
@@ -13,9 +13,10 @@ export async function POST(request: Request) {
   try { publicBase = storageBaseUrl(process.env.ASSET_FILES_PUBLIC_BASE_URL); }
   catch { return Response.json({ error: "Public asset storage is not configured." }, { status: 503 }); }
   if (!bucket || !region) return Response.json({ error: "Public asset storage is not configured." }, { status: 503 });
+  if (process.env.NODE_ENV === "production" && !process.env.ASSET_FILES_ALLOWED_ORIGIN) return Response.json({ error: "Public upload origin is not configured." }, { status: 503 });
 
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) return Response.json({ error: "Invalid upload origin." }, { status: 403 });
+  if (!origin || !uploadOriginIsAllowed(origin, request.url, process.env.NODE_ENV === "production", process.env.ASSET_FILES_ALLOWED_ORIGIN)) return Response.json({ error: "Invalid upload origin." }, { status: 403 });
   const lengthError = uploadLengthError(request.headers.get("content-length"));
   if (lengthError) return Response.json({ error: lengthError.error }, { status: lengthError.status });
   const form = await request.formData().catch(() => null);
@@ -31,14 +32,6 @@ export async function POST(request: Request) {
   }
   const expires = Number(expiresText), now = Date.now();
   if (expires < now || expires > now + 5 * 60_000) return Response.json({ error: "Upload authorization has expired." }, { status: 401 });
-  const { getAddressDetails, verifyData } = await import("@lucid-evolution/lucid");
-  let details: ReturnType<typeof getAddressDetails>;
-  try { details = getAddressDetails(address); }
-  catch { return Response.json({ error: "Invalid wallet address." }, { status: 401 }); }
-  if (details.networkId !== (chain === "mainnet" ? 1 : 0) || details.paymentCredential?.type !== "Key" || details.address.bech32 !== address) {
-    return Response.json({ error: "A payment-key wallet on this network is required." }, { status: 401 });
-  }
-
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mediaType = detectMediaType(kind, bytes, isRwaManifestDocument);
   if (!mediaType) {
@@ -56,9 +49,8 @@ export async function POST(request: Request) {
   const digest = createHash("sha256").update(bytes).digest();
   const sha256 = digest.toString("hex");
   const payload = uploadAuthorizationPayload(chain, origin, address, kind, sha256, expires);
-  let authorized = false;
-  try { authorized = verifyData(details.address.hex, details.paymentCredential.hash, payload, { signature, key }); }
-  catch { /* Invalid COSE signature. */ }
+  const { verifyWalletUpload } = await import("@/lib/asset-upload-auth");
+  const authorized = verifyWalletUpload({ address, networkId: chain === "mainnet" ? 1 : 0, payload, signature, key });
   if (!authorized) return Response.json({ error: "Wallet upload signature is invalid." }, { status: 401 });
 
   const objectKey = storageObjectKey(kind, sha256, mediaType);

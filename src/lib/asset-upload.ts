@@ -21,6 +21,10 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_UPLOAD_FIELDS = 6;
 export const MAX_UPLOAD_BYTES = MAX_FILE_BYTES + 16 * 1024;
 
+export function uploadOriginIsAllowed(origin: string | null, requestUrl: string, production: boolean, hostedOrigin: string | undefined): boolean {
+  return Boolean(origin && origin === (production ? hostedOrigin : new URL(requestUrl).origin));
+}
+
 export function isUploadKind(value: unknown): value is UploadKind {
   return value === "image" || value === "proof" || value === "metadata";
 }
