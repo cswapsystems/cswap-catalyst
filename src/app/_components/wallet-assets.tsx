@@ -1,4 +1,5 @@
 "use client";
+import { assetMediaUrl } from "@/lib/asset-uri";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -27,14 +28,10 @@ type DexLpPair = { assetA: AssetClass; assetB: AssetClass };
 function metadataText(value: unknown): string {
   return Array.isArray(value) ? value.filter((part): part is string => typeof part === "string").join("") : typeof value === "string" ? value : "";
 }
-function ipfsGatewayUrl(value: unknown): string | null {
-  const uri = metadataText(value);
-  const cid = uri.startsWith("ipfs://") ? uri.slice(7).split("/")[0] : "";
-  return /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/.test(cid) ? "/api/ipfs/gateway/" + cid : null;
-}
+
 function attachmentUrl(value: unknown): string | null {
   const uri = metadataText(value);
-  return ipfsGatewayUrl(uri) ?? (uri.startsWith("https://") ? uri : null);
+  return assetMediaUrl(uri);
 }
 function previewMetadata(value: unknown): AssetPreview {
   const metadata = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -45,7 +42,7 @@ function previewMetadata(value: unknown): AssetPreview {
     const href = attachmentUrl(entry.src);
     return href ? [{ label: metadataText(entry.name) || "Attachment", href }] : [];
   }) : [];
-  return { image: ipfsGatewayUrl(metadata.image), description: metadataText(metadata.description), facts, attachments };
+  return { image: assetMediaUrl(metadata.image), description: metadataText(metadata.description), facts, attachments };
 }
 
 function asConstr(value: unknown): DataConstr {

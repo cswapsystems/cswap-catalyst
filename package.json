@@ -14,7 +14,7 @@
     "test:wallet-assets": "node --experimental-strip-types --test tests/wallet-assets.test.mjs",
     "test:dex": "node --experimental-strip-types --test tests/dex.test.mjs tests/dex-bootstrap.test.mjs",
     "test:ui": "node --experimental-strip-types --test tests/ui-regressions.test.mjs tests/operator-controls.test.mjs",
-    "test:metadata": "node --experimental-strip-types --test tests/rwa-metadata.test.mjs tests/ipfs-upload.test.mjs",
+    "test:metadata": "node --experimental-strip-types --test tests/rwa-metadata.test.mjs tests/asset-upload.test.mjs",
     "test:offchain": "npm --prefix infra/offchain test",
     "test:navigation": "node --experimental-strip-types --test tests/navigation.test.mjs",
     "test:browser": "playwright test",
@@ -25,6 +25,8 @@
   },
   "dependencies": {
     "@anastasia-labs/cardano-multiplatform-lib-nodejs": "6.2.0-1",
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@lucid-evolution/sign_data": "0.1.31",
     "@lucid-evolution/lucid": "^0.6.2",
     "@lucid-evolution/tx-graph": "0.0.4",
     "effect": "3.22.2",

@@ -1,4 +1,5 @@
 "use client";
+import { assetMediaUrl } from "@/lib/asset-uri";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -45,14 +46,8 @@ function assetNameText(assetName: string): string {
     return "Binary asset";
   }
 }
-function metadataText(value: unknown): string {
-  return Array.isArray(value) ? value.filter((part): part is string => typeof part === "string").join("") : typeof value === "string" ? value : "";
-}
-function ipfsGatewayUrl(value: unknown): string | null {
-  const uri = metadataText(value);
-  const cid = uri.startsWith("ipfs://") ? uri.slice(7).split("/")[0] : "";
-  return /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/.test(cid) ? "/api/ipfs/gateway/" + cid : null;
-}
+
+
 async function loadFractionIndex(lucid: import("@lucid-evolution/lucid").LucidEvolution): Promise<Map<string, FractionInfo>> {
   const response = await fetch("/api/fractionalize-blueprint", { cache: "no-store" });
   const blueprint = await response.json() as { vaultCompiledCode?: string; error?: string };
@@ -144,7 +139,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
         if (!response.ok) return null;
         const asset = await response.json() as { onchain_metadata?: { image?: unknown; name?: unknown } };
         const name = rememberAssetName(assetUnit, asset.onchain_metadata);
-        const thumbnail = ipfsGatewayUrl(asset.onchain_metadata?.image);
+        const thumbnail = assetMediaUrl(asset.onchain_metadata?.image);
         return [assetUnit, thumbnail, name] as const;
       } catch { return null; }
     })).then((results) => {

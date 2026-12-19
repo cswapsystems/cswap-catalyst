@@ -13,7 +13,9 @@ The repository pins Next.js 15.5.25. `next.config.ts` enables asynchronous WebAs
 The canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) lists
 the hosted values, their visibility, and secret-handling rules. For Preprod,
 configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod` and the appropriate server-side
-`BLOCKFROST_PROJECT_ID` / `BLOCKFROST_IPFS_PROJECT_ID` values.
+`BLOCKFROST_PROJECT_ID` value.
+
+For signed mint uploads see [asset storage](ASSET_METADATA_STORAGE.md). Configure the branch-specific ASSET_FILES_* values and attach the write-only compute role.
 
 Marketplace Instant Sell prices are stored in the on-chain shared pool. The separate S3 operator price book has been removed; no `PRICE_BOOK_BUCKET` or `PRICE_BOOK_KEY` is needed.
 

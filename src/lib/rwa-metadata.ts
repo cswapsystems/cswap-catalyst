@@ -1,4 +1,4 @@
-export const RWA_MANIFEST_SCHEMA = "cswap.rwa-manifest/v1" as const;
+export const RWA_MANIFEST_SCHEMA = "cswap.rwa-manifest/v2" as const;
 
 export type RwaCategory = "real-estate" | "collectible";
 
@@ -27,8 +27,8 @@ export type RwaMetadataInput = {
 };
 
 export type RwaDocumentSources = {
-  image: { uri: string; mediaType: string };
-  authenticityProof: { uri: string; mediaType: string };
+  image: { uri: string; mediaType: string; sha256: string };
+  authenticityProof: { uri: string; mediaType: string; sha256: string };
 };
 
 type JsonObject = Record<string, unknown>;
@@ -46,8 +46,13 @@ export function isRwaManifestDocument(value: unknown): boolean {
   if (!hasStrings(value.asset, ["name", "tokenName", "externalId", "description"])) return false;
   if (!hasStrings(value.issuer, ["name", "country"]) || !/^[A-Z]{2}$/.test(String(value.issuer.country))) return false;
   if (!hasStrings(value.valuation, ["amount", "currency", "asOf"]) || !/^\d+(\.\d+)?$/.test(String(value.valuation.amount)) || !/^[A-Z]{3}$/.test(String(value.valuation.currency)) || !isStrictDate(String(value.valuation.asOf))) return false;
-  if (!isObject(value.documents) || !hasStrings(value.documents.image, ["uri", "mediaType"]) || !hasStrings(value.documents.authenticityProof, ["uri", "mediaType"])) return false;
-  if (!String(value.documents.image.uri).startsWith("ipfs://") || !String(value.documents.authenticityProof.uri).startsWith("ipfs://")) return false;
+  if (!isObject(value.documents) || !hasStrings(value.documents.image, ["uri", "mediaType", "sha256"]) || !hasStrings(value.documents.authenticityProof, ["uri", "mediaType", "sha256"])) return false;
+  for (const document of [value.documents.image, value.documents.authenticityProof]) {
+    if (!/^[0-9a-f]{64}$/.test(String(document.sha256)) || !isPublicHttpsUri(String(document.uri))) return false;
+  }
+  if (value.documents.image.mediaType !== "image/png" && value.documents.image.mediaType !== "image/jpeg" && value.documents.image.mediaType !== "image/webp") return false;
+  if (value.documents.authenticityProof.mediaType !== "application/pdf") return false;
+  if (!isObject(value.ownership) || value.ownership.registerOfRecord !== "issuer-offchain" || value.ownership.tokenRole !== "public-reference") return false;
   if (!isObject(value.declarations) || value.declarations.publicDataApproved !== true || typeof value.declarations.generatedAt !== "string" || Number.isNaN(Date.parse(value.declarations.generatedAt))) return false;
   if (value.category === "real-estate") {
     if (!hasStrings(value.realEstate, ["propertyType", "publicLocation", "titleOrParcelReference"]) || !hasStrings(value.realEstate.area, ["value", "unit"])) return false;
@@ -55,6 +60,13 @@ export function isRwaManifestDocument(value: unknown): boolean {
   }
   return hasStrings(value.collectible, ["type", "makerOrCreator", "serialOrCatalogueNumber", "condition"])
     && Number.isInteger(value.collectible.productionYear) && Number(value.collectible.productionYear) >= 1000;
+}
+
+function isPublicHttpsUri(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password && !url.search && !url.hash;
+  } catch { return false; }
 }
 
 export const initialRwaMetadataInput: RwaMetadataInput = {
@@ -188,6 +200,7 @@ function assembleRwaManifest(input: RwaMetadataInput, documents: RwaDocumentSour
       description: value.description,
     },
     issuer: { name: value.issuerName, country: value.issuerCountry },
+    ownership: { registerOfRecord: "issuer-offchain", tokenRole: "public-reference" },
     ...(value.category === "real-estate" ? {
       realEstate: {
         propertyType: value.propertyType,
@@ -223,7 +236,9 @@ function assembleRwaManifest(input: RwaMetadataInput, documents: RwaDocumentSour
 export function buildRwaManifest(input: RwaMetadataInput, documents: RwaDocumentSources, generatedAt = new Date().toISOString()) {
   const errors = validateRwaMetadata(input, generatedAt.slice(0, 10));
   if (errors.length) throw new Error(errors[0]);
-  return assembleRwaManifest(input, documents, generatedAt);
+  const manifest = assembleRwaManifest(input, documents, generatedAt);
+  if (!isRwaManifestDocument(manifest)) throw new Error("Public evidence links or hashes are invalid.");
+  return manifest;
 }
 
 export function buildRwaManifestPreview(input: RwaMetadataInput) {
@@ -254,7 +269,7 @@ export function buildRwaManifestPreview(input: RwaMetadataInput) {
     publicDataConfirmed: true,
   };
   return assembleRwaManifest(previewInput, {
-    image: { uri: "ipfs://<image-cid>", mediaType: "image/jpeg" },
-    authenticityProof: { uri: "ipfs://<proof-cid>", mediaType: "application/pdf" },
+    image: { uri: "https://assets.example.com/assets/image/<sha256>.jpg", mediaType: "image/jpeg", sha256: "<sha256>" },
+    authenticityProof: { uri: "https://assets.example.com/assets/proof/<sha256>.pdf", mediaType: "application/pdf", sha256: "<sha256>" },
   }, "2026-01-01T00:00:00.000Z");
 }
