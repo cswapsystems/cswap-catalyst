@@ -8,7 +8,7 @@
 .app-header { position: relative; z-index: 20; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 80px; padding: 16px max(24px, calc((100vw - 1280px) / 2)); border-bottom: 1px solid #292c29; background: #101210; }
 .app-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); font-family: var(--font-display); font-size: 19px; font-weight: 700; text-decoration: none; white-space: nowrap; letter-spacing: -.4px; }
 .app-primary-nav { justify-self: center; display: flex; gap: 4px; padding: 4px; margin: 0; border: 0; border-radius: 10px; background: transparent; }
-.app-primary-nav a { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 15px; color: var(--muted); font-size: 14px; text-decoration: none; border-radius: 8px; }
+.app-primary-nav a { transition-property: color, background-color; display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 15px; color: var(--muted); font-size: 14px; text-decoration: none; border-radius: 8px; }
 .app-primary-nav a.active { color: var(--lime); background: #202720; box-shadow: none; }
 .app-header-actions { position: relative; display: flex; align-items: center; justify-content: end; gap: 10px; }
 .app-header .wallet-button { min-width: 0; min-height: 42px; padding: 9px 13px; border-color: #3e6646; border-radius: 8px; font-size: 12px; white-space: nowrap; }

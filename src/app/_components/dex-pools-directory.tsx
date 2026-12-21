@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { assetDisplayName, cachedAssetName, loadAssetNames } from "@/lib/asset-display-name";
 import { formatAda } from "@/lib/ada";
-import { createBrowserChainProvider } from "@/lib/browser-chain-provider";
-import { assetUnit, decodePool, displayName, format, formatPoolSpotPrice, isAuthenticatedPool, loadDex, type AssetClass, type Pool } from "@/lib/protocol/dex-client";
+import { readPublicDex } from "@/lib/protocol/public-dex";
+import { assetUnit, displayName, format, formatPoolSpotPrice, type AssetClass, type Pool } from "@/lib/protocol/dex-client";
 
 function shortUnit(unit: string) { return unit.length > 24 ? `${unit.slice(0, 14)}…${unit.slice(-8)}` : unit; }
 
@@ -25,19 +25,7 @@ export default function DexPoolsDirectory() {
     setLoading(true);
     setError("");
     try {
-      const tools = await import("@lucid-evolution/lucid");
-      const [{ deployment }, lucid] = await Promise.all([
-        loadDex(tools),
-        tools.Lucid(createBrowserChainProvider(tools), "Preprod", { presetProtocolParameters: tools.PROTOCOL_PARAMETERS_DEFAULT }),
-      ]);
-      const discovered: Pool[] = [];
-      for (const utxo of await lucid.utxosAt(deployment.ammAddress)) {
-        try {
-          const pool = decodePool(tools, utxo);
-          if (isAuthenticatedPool(pool, deployment)) discovered.push(pool);
-        } catch { /* Ignore unrelated or malformed outputs at the DEX address. */ }
-      }
-      setPools(discovered.sort((left, right) => left.id.localeCompare(right.id)));
+      setPools((await readPublicDex()).pools);
     } catch (cause) {
       setPools([]);
       setError(cause instanceof Error ? cause.message : "Unable to load active pools.");
