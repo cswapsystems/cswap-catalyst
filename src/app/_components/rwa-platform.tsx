@@ -1,8 +1,8 @@
 "use client";
-import { adaUnit, cexplorer, lucidNetwork, networkNotice } from "@/lib/cardano-network";
+import { adaUnit, cexplorer, lucidNetwork } from "@/lib/cardano-network";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 import Cip25MintForm from "./cip25-mint-form";
 import MarketplaceWorkbench from "./marketplace-workbench";
@@ -76,5 +76,5 @@ function SidePanel() {
 
 export default function RwaPlatform({ page }: { page: Page }) {
   const detail = page === "marketplace" ? null : pageDetails[page];
-  return <div className="platform-shell"><PlatformHeader /><main id="main-content" tabIndex={-1} className="page-main">{!detail ? <MarketplaceWorkbench /> : <><section className="hero"><div><span className="eyebrow"><span className="eyebrow-icon">{pageIcons[page as keyof typeof pageIcons]}</span>{detail.eyebrow}</span><h1>{detail.title}</h1><p>{detail.description}</p></div></section>{page === "wallets" ? <WalletDirectory /> : <div className="workspace"><Cip25MintForm /><SidePanel /></div>}</>}</main><footer><span>CSWAP Systems</span><span>{networkNotice}</span><div><Link href="/protocol">Protocol status</Link><Link href="/asset-registry">Approved assets</Link></div></footer></div>;
+  return <div className="platform-shell"><PlatformHeader /><main id="main-content" tabIndex={-1} className="page-main">{!detail ? <MarketplaceWorkbench /> : <><section className="hero"><div><span className="eyebrow"><span className="eyebrow-icon">{pageIcons[page as keyof typeof pageIcons]}</span>{detail.eyebrow}</span><h1>{detail.title}</h1><p>{detail.description}</p></div></section>{page === "wallets" ? <WalletDirectory /> : <div className="workspace"><Cip25MintForm /><SidePanel /></div>}</>}</main><PlatformFooter /></div>;
 }

@@ -3,6 +3,7 @@ import { lucidNetwork } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 import { formatAda } from "@/lib/ada";
 import { MAX_REGISTRY_ENTRIES, readRegistry, readRegistryRequests, registryConfigured, registryReader, type RegistryRequestState, type RegistryState } from "@/lib/asset-registry";
@@ -105,5 +106,6 @@ export default function AssetRegistryBoard() {
         <Link className="primary-button" href="/portfolio/asset-requests">Manage my requests <span aria-hidden="true">→</span></Link>
       </section>
     </main>
+    <PlatformFooter />
   </div>;
 }
