@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LucidEvolution } from "@lucid-evolution/lucid";
+import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 import RegistryGuide from "./registry-guide";
 import { useWallet } from "./wallet-context";
@@ -354,5 +355,6 @@ export default function RegistryWorkbench({ audience = "operator" }: { audience?
 
       {audience === "owner" ? <section className="registry-control-admin"><div className="registry-control-admin-head"><div><span className="section-kicker">What happens next</span><h2>After Team review</h2><p>Approval is an issuer record, not a price or a sale. For Instant Sell, the Team must post an exact-asset on-chain price and the shared pool must have enough available cash. Then return to your Portfolio to request a sale.</p></div><Link href="/asset-registry">View approved assets →</Link></div></section> : <RegistryGuide />}
     </main>
+    <PlatformFooter />
   </div>;
 }

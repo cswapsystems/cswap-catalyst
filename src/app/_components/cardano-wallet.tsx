@@ -8,7 +8,7 @@ import { useState } from "react";
 function RecentWallets() {
   const { rememberedWallets, memoryStatus, wallets, connect, forgetWallet } = useWallet();
   const [error, setError] = useState("");
-  if (memoryStatus === "loading") return null;
+  if (memoryStatus === "loading" || memoryStatus === "unconfigured") return null;
   return <><div className="header-menu-divider" /><span className="header-menu-label">Recently connected on this browser</span>
     {memoryStatus === "unavailable" ? <p className="header-wallet-empty">Wallet history is unavailable. You can still connect an installed wallet.</p> : rememberedWallets.length === 0 ? <p className="header-wallet-empty">No wallets saved yet.</p> : rememberedWallets.map((wallet) => <div className="header-wallet-recent" key={`${wallet.key}:${wallet.address}`}><button type="button" disabled={!wallets.some((installed) => installed.key === wallet.key)} onClick={() => void connect(wallet.key)}><strong>{wallet.name}</strong><small>{wallet.address.slice(0, 12)}…{wallet.address.slice(-8)}</small></button><button type="button" className="header-wallet-forget" aria-label={`Forget ${wallet.name} ${wallet.address.slice(-8)}`} onClick={() => { setError(""); void forgetWallet(wallet).catch((cause) => setError(cause instanceof Error ? cause.message : "Unable to forget wallet.")); }}>Forget</button></div>)}
     {error && <p className="header-wallet-error" role="alert">{error}</p>}</>;

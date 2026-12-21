@@ -2,6 +2,7 @@
 
 import WorkflowLinks from "./workflow-links";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 import TeamWorkbench from "./team-workbench";
 import { readSharedPool } from "@/lib/protocol/shared-pool-client";
@@ -71,5 +72,6 @@ export default function TeamConsole() {
         </section>
       </div>
     </main>
+    <PlatformFooter />
   </div>;
 }

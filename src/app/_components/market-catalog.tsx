@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { formatAda } from "@/lib/ada";
@@ -52,6 +52,10 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
   const [sort, setSort] = useState("default");
   const [list, setList] = useState(false);
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (initial) setQuery(initial);
+  }, []);
   const needle = query.trim().toLowerCase();
   function label(asset: MarketAsset, original?: MarketAsset) {
     let fallback = "Unnamed asset";

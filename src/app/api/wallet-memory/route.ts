@@ -27,12 +27,12 @@ function failed() { return Response.json({ error: "Wallet memory is temporarily 
 
 export async function GET(request: Request) {
   const settings = config();
-  if (!settings) return unavailable();
+  if (!settings) return Response.json({ configured: false, wallets: [] }, { headers: noStore });
   const id = verifyWalletMemoryCookie(cookieValue(request), settings.secret);
-  if (!id) return Response.json({ wallets: [] }, { headers: noStore });
+  if (!id) return Response.json({ configured: true, wallets: [] }, { headers: noStore });
   try {
     const wallets = await createWalletMemoryStore(settings.table).list(walletMemoryPartition(id, walletMemoryNetwork()));
-    return Response.json({ wallets }, { headers: noStore });
+    return Response.json({ configured: true, wallets }, { headers: noStore });
   } catch { return failed(); }
 }
 

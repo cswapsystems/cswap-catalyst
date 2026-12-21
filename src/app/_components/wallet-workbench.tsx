@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatWalletAda, summarizeWalletAssets } from "@/lib/wallet-assets";
+import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 import { useWallet } from "./wallet-context";
 
@@ -82,5 +83,6 @@ export default function WalletWorkbench({ team = false }: { team?: boolean }) {
         </>}
       </section>
     </main>
+    <PlatformFooter />
   </div>;
 }

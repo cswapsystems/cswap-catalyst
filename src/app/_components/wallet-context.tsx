@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, ReactNode, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { createContext, ReactNode, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { LucidEvolution } from "@lucid-evolution/lucid";
 import { createWalletSession, WALLET_STORAGE_KEY, type WalletSnapshot } from "@/lib/wallet-session";
 import { createBrowserChainProvider } from "@/lib/browser-chain-provider";
@@ -15,7 +15,7 @@ type WalletContextValue = WalletSnapshot & {
   operatorAccess: "checking" | "allowed" | "denied";
   wallets: AvailableWallet[];
   rememberedWallets: RememberedWallet[];
-  memoryStatus: "loading" | "ready" | "unavailable";
+  memoryStatus: "loading" | "ready" | "unconfigured" | "unavailable";
   refreshWallets: () => void;
   forgetWallet: (wallet: RememberedWallet) => Promise<void>;
   connect: (key?: string) => Promise<LucidEvolution | null>;
@@ -39,18 +39,39 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getServerSnapshot);
   const [wallets, setWallets] = useState<AvailableWallet[]>([]);
   const [rememberedWallets, setRememberedWallets] = useState<RememberedWallet[]>([]);
-  const [memoryStatus, setMemoryStatus] = useState<"loading" | "ready" | "unavailable">("loading");
+  const [memoryStatus, setMemoryStatus] = useState<"loading" | "ready" | "unconfigured" | "unavailable">("loading");
+  const memoryConfigured = useRef<boolean | null>(null);
   const refreshWallets = () => setWallets(availableCardanoWallets());
   useEffect(() => {
     let cancelled = false;
     const sync = async () => {
       try {
+        if (memoryConfigured.current === false) return;
+        let data: { configured?: boolean; wallets?: RememberedWallet[] } | null = null;
+        if (memoryConfigured.current === null) {
+          const probe = await fetch("/api/wallet-memory", { credentials: "same-origin", cache: "no-store" });
+          if (!probe.ok) throw new Error("Wallet memory unavailable.");
+          data = await probe.json() as { configured?: boolean; wallets?: RememberedWallet[] };
+          memoryConfigured.current = data.configured !== false;
+          if (!memoryConfigured.current) {
+            if (!cancelled) { setRememberedWallets([]); setMemoryStatus("unconfigured"); }
+            return;
+          }
+        }
         if (snapshot.status === "connected" && snapshot.address && snapshot.walletKey) {
           await fetch("/api/wallet-memory", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: snapshot.walletKey, name: snapshot.walletName, address: snapshot.address }) });
+          data = null;
         }
-        const response = await fetch("/api/wallet-memory", { credentials: "same-origin", cache: "no-store" });
-        if (!response.ok) throw new Error("Wallet memory unavailable.");
-        const data = await response.json() as { wallets?: RememberedWallet[] };
+        if (!data) {
+          const response = await fetch("/api/wallet-memory", { credentials: "same-origin", cache: "no-store" });
+          if (!response.ok) throw new Error("Wallet memory unavailable.");
+          data = await response.json() as { configured?: boolean; wallets?: RememberedWallet[] };
+          if (data.configured === false) {
+            memoryConfigured.current = false;
+            if (!cancelled) { setRememberedWallets([]); setMemoryStatus("unconfigured"); }
+            return;
+          }
+        }
         if (!cancelled) { setRememberedWallets(data.wallets ?? []); setMemoryStatus("ready"); }
       } catch { if (!cancelled) setMemoryStatus("unavailable"); }
     };
