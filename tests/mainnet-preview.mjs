@@ -35,26 +35,53 @@ try {
   });
   assert.equal((await page.goto(url)).status(), 200);
   const click = name => page.getByRole("button", {name}).click();
-  const see = text => page.getByText(text, {exact:true}).waitFor();
+  const see = text => page.locator("main").getByText(text, {exact:true}).waitFor();
+  const visit = async name => {
+    await page.getByRole("navigation").getByRole("link",{name,exact:true}).click();
+    await page.getByRole("heading",{level:1,name:name === "Pools" ? "Liquidity pools" : name,exact:true}).waitFor();
+  };
+  await see("Mainnet listings are coming soon");
+  await click("Connect wallet");
   await click("Lace");
+  await page.getByRole("combobox").selectOption({index:1});
+  await page.getByLabel("Asking price (ADA)").fill("12");
+  await see("12 ADA");
+  assert.ok(await page.getByRole("button",{name:"Buy",exact:true}).isDisabled());
+  await visit("My Assets");
   await see("1.25 ADA");
   await see("ABC");
+  await click("Lace");
   await click("Refresh");
+  await page.getByRole("dialog").waitFor({state:"hidden"});
   await page.getByRole("searchbox").fill("XYZ");
   await see("No matching assets.");
   await page.setViewportSize({width:320,height:720});
   await page.locator("summary").first().click();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await click("Disconnect");
+  for (const name of ["Portfolio","Swap","Pools","Fractionalize","Vault","Marketplace"]) {
+    await visit(name);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),name);
+    if (name === "Swap") {
+      await page.getByRole("combobox").selectOption({index:1});
+      await click("Reverse pair");
+      await see("Available · 3");
+    }
+  }
+  await click("Lace");
   await click("Eternl");
+  await visit("My Assets");
   await see("0 ADA");
   await see("This wallet has no native assets.");
   await page.evaluate(() => { window.network = 0; window.dispatchEvent(new Event("focus")); });
-  await page.getByRole("alert").waitFor();
+  await page.locator("main [role=alert]").waitFor();
+  await click("Connect wallet");
   await click("Lace");
-  await see("Switch your wallet to Cardano Mainnet and reconnect.");
+  await page.getByRole("dialog").getByText("Switch your wallet to Cardano Mainnet and reconnect.").waitFor();
   assert.deepEqual(errors, []);
-  for (const path of ["/marketplace", "/mint", "/api/blockfrost/blocks/latest"]) {
+  for (const path of ["/marketplace","/my-assets","/portfolio","/dex","/dex/pools","/fractionalize","/vault"]) {
+    assert.equal((await page.request.get(url + path)).status(),200,path);
+  }
+  for (const path of ["/mint", "/api/blockfrost/blocks/latest", "/api/blockfrost/tx/submit"]) {
     const response = await page.request.get(url + path);
     assert.ok([403,404].includes(response.status()), path + " returned " + response.status());
   }
