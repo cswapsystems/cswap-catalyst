@@ -8,6 +8,7 @@ import { decodeCardanoAddress } from "@/lib/address-codec";
 import { confirmTransaction } from "@/lib/transaction-confirmation";
 import { assertBootstrapMinimumAda } from "@/lib/bootstrap-values";
 import { summarizeWalletAssets, type WalletAsset } from "@/lib/wallet-assets";
+import TxLifecycleBanner, { isTxConfirmedOnChain, readStoredTx, writeStoredTx, type TxLifecycleState } from "./tx-lifecycle-banner";
 
 type Tools = typeof import("@lucid-evolution/lucid");
 type AssetClass = { policyId: string; assetName: string };
@@ -218,7 +219,15 @@ export default function DexBootstrapWorkbench() {
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-  const [pendingHash, setPendingHash] = useState("");
+  const [txState, setTxState] = useState<TxLifecycleState | null>(null);
+  const [checkingTx, setCheckingTx] = useState(false);
+  const pendingHash = txState?.status === "pending" ? txState.hash : "";
+  const recordPending = (operation: string, hash: string) => {
+    const pending: TxLifecycleState = { status: "pending", operation, hash };
+    setTxState(pending);
+    writeStoredTx("dex-bootstrap", address, pending);
+    return pending;
+  };
   // Survives the disconnect-triggered refresh so the user sees why a reconnect is required.
   const [sessionError, setSessionError] = useState("");
 
@@ -278,19 +287,27 @@ export default function DexBootstrapWorkbench() {
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
+  useEffect(() => {
+    setTxState(readStoredTx("dex-bootstrap", address));
+  }, [address]);
+
   const update = <Key extends keyof Form>(key: Key, value: Form[Key]) => setForm((current) => ({ ...current, [key]: value }));
 
-  async function checkConfirmation(hash = pendingHash) {
-    if (!lucid || !hash) return;
+  async function checkConfirmation(hash = pendingHash, operation = txState?.operation || "Bootstrap transaction") {
+    if (!hash) return;
+    setCheckingTx(true);
     setLoading(true);
     try {
-      if (!await confirmTransaction(lucid, hash)) throw new Error("Confirmation is still pending: " + hash);
+      const confirmed = lucid ? await confirmTransaction(lucid, hash) : await isTxConfirmedOnChain(hash);
+      if (!confirmed) throw new Error("Confirmation is still pending: " + hash);
       await refresh();
-      setPendingHash("");
-      setMessage({ kind: "success", text: "Transaction confirmed: " + hash });
+      const done: TxLifecycleState = { status: "confirmed", operation, hash };
+      setTxState(done);
+      writeStoredTx("dex-bootstrap", address, done);
+      setMessage(null);
     } catch (cause) {
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "Unable to check confirmation: " + hash });
-    } finally { setLoading(false); }
+    } finally { setCheckingTx(false); setLoading(false); }
   }
 
   async function submitOffer(event: FormEvent) {
@@ -353,9 +370,9 @@ export default function DexBootstrapWorkbench() {
       const completed = await tx.complete();
       await assertWalletSession(lucid, address);
       const hash = await (await completed.sign.withWallet().complete()).submit();
-      setPendingHash(hash);
+      recordPending("Create bootstrap offer", hash);
       setForm(initialForm);
-      await checkConfirmation(hash);
+      await checkConfirmation(hash, "Create bootstrap offer");
     } catch (cause) {
       if (handleSessionChange(cause)) return;
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "The bootstrap offer could not be submitted." });
@@ -404,8 +421,8 @@ export default function DexBootstrapWorkbench() {
       const completed = await tx.complete();
       await assertWalletSession(lucid, address);
       const hash = await (await completed.sign.withWallet().complete()).submit();
-      setPendingHash(hash);
-      await checkConfirmation(hash);
+      recordPending("Fund bootstrap offer", hash);
+      await checkConfirmation(hash, "Fund bootstrap offer");
     } catch (cause) {
       if (handleSessionChange(cause)) return;
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "The quote deposit could not be submitted." });
@@ -461,8 +478,8 @@ export default function DexBootstrapWorkbench() {
       const completed = await tx.complete();
       await assertWalletSession(lucid, address);
       const hash = await (await completed.sign.withWallet().complete()).submit();
-      setPendingHash(hash);
-      await checkConfirmation(hash);
+      recordPending("Create pool from funded escrow", hash);
+      await checkConfirmation(hash, "Create pool from funded escrow");
     } catch (cause) {
       if (handleSessionChange(cause)) return;
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "The funded pool could not be created." });
@@ -487,8 +504,8 @@ export default function DexBootstrapWorkbench() {
       const completed = await tx.complete();
       await assertWalletSession(lucid, address);
       const hash = await (await completed.sign.withWallet().complete()).submit();
-      setPendingHash(hash);
-      await checkConfirmation(hash);
+      recordPending("Cancel bootstrap offer", hash);
+      await checkConfirmation(hash, "Cancel bootstrap offer");
     } catch (cause) {
       if (handleSessionChange(cause)) return;
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "The offer could not be cancelled." });
@@ -517,7 +534,7 @@ export default function DexBootstrapWorkbench() {
       <li><span>02</span><div><strong>Quote provider funds</strong><p>The FT owner may fund a 100% LP offer; split offers require a separate wallet.</p></div></li>
       <li><span>03</span><div><strong>Team creator approves</strong><p>The factory creator spends the funded escrow and creates the pool with one Team-signed transaction.</p></div></li>
     </ol>
-    {pendingHash && <p className="dex-warning" role="status">Transaction submitted: <code>{pendingHash}</code>. Check confirmation before retrying. <button type="button" onClick={() => void checkConfirmation()} disabled={loading}>Check confirmation</button></p>}
+    <TxLifecycleBanner state={txState} checking={checkingTx} onCheck={() => void checkConfirmation()} onDismiss={() => setTxState(null)} />
     <fieldset className="module-fieldset" disabled={loading || Boolean(pendingHash)}>
     <form className="dex-bootstrap-form" onSubmit={submitOffer}>
       <div className="section-heading"><div><span className="section-kicker">Step 1 · FT provider</span><h3>Lock the FT side</h3></div><span className="step-badge">{context ? "Ready" : loaded ? "Redeploy required" : "Loading"}</span></div>
@@ -526,8 +543,9 @@ export default function DexBootstrapWorkbench() {
         <label className="field"><span className="field-label">FT units to lock</span><input inputMode="numeric" pattern="[0-9]+" value={form.fractionAmount} onChange={(event) => update("fractionAmount", event.target.value)} required /></label>
         <label className="field"><span className="field-label">FT owner LP share (%)</span><input inputMode="decimal" value={form.ownerShare} onChange={(event) => update("ownerShare", event.target.value)} required /><span className="field-hint">Set 100% to deposit the quote side yourself and receive all LP tokens. A smaller share requires a separate liquidity provider.</span></label>
       </div>
-      <fieldset className="dex-quote-choice"><legend>Quote side</legend><div className="segmented-control"><button type="button" className={form.quoteKind === "ada" ? "selected" : ""} onClick={() => update("quoteKind", "ada")}>tADA</button><button type="button" className={form.quoteKind === "usdcx" ? "selected" : ""} onClick={() => update("quoteKind", "usdcx")}>USDCx</button></div><div className="dex-form-grid">{form.quoteKind === "usdcx" && <label className="field field-wide"><span className="field-label">USDCx asset unit</span><input value={form.usdcxUnit} onChange={(event) => update("usdcxUnit", event.target.value)} placeholder="Policy ID + asset name in hex" required /></label>}<label className="field"><span className="field-label">{form.quoteKind === "ada" ? "ADA RESERVE" : "USDCx RESERVE"}</span><input inputMode="numeric" pattern="[0-9]+" value={form.quoteAmount} onChange={(event) => update("quoteAmount", event.target.value)} required /><span className="field-hint">{form.quoteKind === "ada" ? "Whole ADA; the LP funds the balance after the locked buffer." : "Smallest USDCx units; the LP funds the full quote reserve."}</span></label><label className="field"><span className="field-label">Pool ADA buffer</span><input inputMode="numeric" pattern="[0-9]+" value={form.poolAda} onChange={(event) => update("poolAda", event.target.value)} required /><span className="field-hint">At least 2 tADA, locked with the FT to keep the escrow and token/token pool valid.</span></label></div></fieldset>
+      <fieldset className="dex-quote-choice"><legend>Quote side</legend><div className="segmented-control"><button type="button" className={form.quoteKind === "ada" ? "selected" : ""} onClick={() => update("quoteKind", "ada")}>tADA</button><button type="button" className={form.quoteKind === "usdcx" ? "selected" : ""} onClick={() => update("quoteKind", "usdcx")}>USDCx</button></div><div className="dex-form-grid">{form.quoteKind === "usdcx" && <label className="field field-wide"><span className="field-label">USDCx asset unit</span><input value={form.usdcxUnit} onChange={(event) => update("usdcxUnit", event.target.value)} placeholder="Policy ID + asset name in hex" required /></label>}<label className="field"><span className="field-label">{form.quoteKind === "ada" ? "tADA reserve" : "USDCx reserve"}</span><input inputMode="numeric" pattern="[0-9]+" value={form.quoteAmount} onChange={(event) => update("quoteAmount", event.target.value)} required /><span className="field-hint">{form.quoteKind === "ada" ? "Whole tADA; the LP funds the balance after the locked buffer." : "Smallest USDCx units; the LP funds the full quote reserve."}</span></label><label className="field"><span className="field-label">Pool tADA buffer</span><input inputMode="numeric" pattern="[0-9]+" value={form.poolAda} onChange={(event) => update("poolAda", event.target.value)} required /><span className="field-hint">At least 2 tADA, locked with the FT to keep the escrow and token/token pool valid.</span></label></div></fieldset>
       <div className="dex-starting-price" aria-live="polite"><span>Starting pool price</span>{startingPrice ? <strong>1 FT = {startingPrice} {form.quoteKind === "ada" ? "tADA" : "USDCx smallest units"}</strong> : <strong>Enter positive FT and quote reserves</strong>}<p>Based on the final quote reserve divided by FT units. The ADA buffer is part of the tADA reserve; swaps and fees change the execution price.</p></div>
+      <div className="risk-callout" role="note"><strong>Factory pause &amp; funded escrow disclosure</strong><p>Once funded, an escrow cannot be cancelled by either provider and stays locked until the Team creator creates the pool. Pausing the DEX factory also blocks swaps and ordinary LP withdrawals until resumed.</p></div>
       <div className="form-footer"><p><span className="status-dot" />{lucid ? " Wallet connected — review the on-chain terms before signing." : " Connect wallet to lock the FT side."}</p>{!lucid ? <button type="button" className="primary-button" onClick={() => void connect()} disabled={loading}>Connect wallet</button> : <button type="submit" className="primary-button" disabled={loading || !context || availableAssets.length === 0}>{loading ? "Awaiting wallet…" : "Create bootstrap offer"} <span className="button-arrow">↗</span></button>}</div>
     </form>
     {sessionError && <p className="form-message error-message" role="alert">{sessionError}</p>}
@@ -550,7 +568,7 @@ export default function DexBootstrapWorkbench() {
       {context && lucid && loaded && !offers.some((offer) => offer.providerAddress) && <p className="dex-empty">No funded escrows are waiting for Team pool creation.</p>}
       {offerSummary.filter(({ offer }) => offer.providerAddress).map(({ offer, liquidity, ownerLp }) => <article className="dex-bootstrap-offer" key={offer.id}>
         <div><span className="marketplace-badge">Funded on-chain</span><strong>{displayAsset(offer.fraction)} · {format(offer.fractionAmount)} FT units</strong><code>{assetUnit(offer.fraction)}</code></div>
-        <dl><div><dt>{offer.quote.policyId ? displayAsset(offer.quote) + " RESERVE" : "ADA RESERVE"}</dt><dd>{offer.quote.policyId ? format(offer.quoteAmount) + " " + displayAsset(offer.quote) + " base units" : formatAda(offer.quoteAmount) + " ADA"} · <code>{assetUnit(offer.quote)}</code></dd></div><div><dt>Locked ADA buffer</dt><dd>{formatAda(offer.poolLovelace)} tADA</dd></div><div><dt>FT provider</dt><dd><code>{offer.owner}</code></dd></div><div><dt>Liquidity provider</dt><dd><code>{offer.providerAddress}</code></dd></div><div><dt>LP allocation</dt><dd>{format(ownerLp)} / {format(liquidity - ownerLp)}</dd></div></dl>
+        <dl><div><dt>{offer.quote.policyId ? displayAsset(offer.quote) + " reserve" : "tADA reserve"}</dt><dd>{offer.quote.policyId ? format(offer.quoteAmount) + " " + displayAsset(offer.quote) + " base units" : formatAda(offer.quoteAmount) + " tADA"} · <code>{assetUnit(offer.quote)}</code></dd></div><div><dt>Locked tADA buffer</dt><dd>{formatAda(offer.poolLovelace)} tADA</dd></div><div><dt>FT provider</dt><dd><code>{offer.owner}</code></dd></div><div><dt>Liquidity provider</dt><dd><code>{offer.providerAddress}</code></dd></div><div><dt>LP allocation</dt><dd>{format(ownerLp)} / {format(liquidity - ownerLp)}</dd></div></dl>
         <div className="dex-bootstrap-offer-actions">{isTeam ? <button type="button" className="primary-button" onClick={() => void finalize(offer)} disabled={loading}>Create pool <span className="button-arrow">↗</span></button> : <span className="dex-empty">Awaiting the configured Team creator wallet.</span>}</div>
       </article>)}
     </section>

@@ -7,6 +7,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { readPublicDex } from "@/lib/protocol/public-dex";
 import { useWallet } from "./wallet-context";
 import DexSwapFields from "./dex-swap-fields";
+import TxLifecycleBanner, { isTxConfirmedOnChain, readStoredTx, writeStoredTx, type TxLifecycleState } from "./tx-lifecycle-banner";
 import { formatAda } from "@/lib/ada";
 import { assetDisplayName, cachedAssetName, loadAssetNames } from "@/lib/asset-display-name";
 import { parseAdaToLovelace, quoteConstantProduct, quoteLiquidityDeposit, quoteLiquidityWithdrawal, priceImpactBps } from "@/lib/dex";
@@ -24,7 +25,10 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
   const [walletState, setWalletState] = useState<{ session: typeof lucid; balances: Record<string, bigint>; admin: boolean } | null>(null);
   const balances = lucid && walletState?.session === lucid ? walletState.balances : null;
   const isAdmin = Boolean(lucid && walletState?.session === lucid && walletState.admin);
-  const [pendingHash, setPendingHash] = useState("");
+  const [txState, setTxState] = useState<TxLifecycleState | null>(null);
+  const [checkingTx, setCheckingTx] = useState(false);
+  const pendingHash = txState?.status === "pending" ? txState.hash : "";
+  const txScope = "dex-" + mode;
   const [asset, setAsset] = useState("");
   const [ada, setAda] = useState("10");
   const [amount, setAmount] = useState(mode === "swap" ? "" : "1");
@@ -71,6 +75,10 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
     const timer = window.setTimeout(() => void refresh(), 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
+
+  useEffect(() => {
+    setTxState(readStoredTx(txScope, address));
+  }, [txScope, address]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,7 +144,10 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
     // Re-check immediately before signing: outputs pay the stored context address.
     await assertWalletSession(lucid, address);
     const hash = await (await completed.sign.withWallet().complete()).submit();
-    setPendingHash(hash);
+    const label = availableActions.find((item) => item.id === action)?.label || "DEX transaction";
+    const pending: TxLifecycleState = { status: "pending", operation: label, hash };
+    setTxState(pending);
+    writeStoredTx(txScope, address, pending);
     return hash;
   }
 
@@ -188,14 +199,14 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
           const details = tools.getAddressDetails(address);
           if (details.paymentCredential?.type !== "Key" || details.paymentCredential.hash !== deployment.admin) throw new Error("Only the factory admin can destroy a pool.");
           builder = lucid.newTx().collectFrom([pool.utxo], tools.Data.to(new tools.Constr(3, [addressData(tools, address)]))).readFrom([state]).mintAssets({ [assetUnit(pool.poolNft)]: -BigInt(1) }, tools.Data.to(new tools.Constr(1, []))).mintAssets({ [assetUnit(pool.lpToken)]: -pool.liquidity }, tools.Data.to(new tools.Constr(3, [assetData(tools, pool.poolNft)]))).attach.SpendingValidator(scripts.amm).attach.MintingPolicy(scripts.poolFactory).attach.MintingPolicy(scripts.lp).pay.ToAddress(address, reservePayout(pool)).addSigner(address);
-          const hash = await signSubmit(builder); const confirmed = await confirmTransaction(lucid, hash); if (!confirmed) throw new Error(`Pool destruction was submitted but not confirmed: ${hash}`); await refresh(); setPendingHash(""); setMessage({ kind: "success", text: `Pool destroyed. Transaction ${hash}` }); return;
+          const hash = await signSubmit(builder); const confirmed = await confirmTransaction(lucid, hash); if (!confirmed) throw new Error(`Pool destruction was submitted but not confirmed: ${hash}`); await refresh(); const done: TxLifecycleState = { status: "confirmed", operation: "Destroy pool", hash, note: "Pool destroyed and reserves returned to your wallet." }; setTxState(done); writeStoredTx(txScope, address, done); return;
         }
         const datum = nextDatum(tools, pool, a, b, liquidity);
         builder = lucid.newTx().collectFrom([pool.utxo], tools.Data.to(redeemer!)).readFrom([state]).attach.SpendingValidator(scripts.amm).pay.ToContract(deployment.ammAddress, { kind: "inline", value: tools.Data.to(datum) }, poolValue(pool, a, b));
         if (swapPayout) builder = builder.pay.ToAddress(address, swapPayout);
         if (mint !== BigInt(0)) builder = builder.mintAssets({ [assetUnit(pool.lpToken)]: mint }, tools.Data.to(lpRedeemer!)).attach.MintingPolicy(scripts.lp);
       }
-      const hash = await signSubmit(builder); const confirmed = await confirmTransaction(lucid, hash); if (!confirmed) throw new Error(`Transaction was submitted but not confirmed: ${hash}`); await refresh(); setPendingHash(""); setMessage({ kind: "success", text: `Transaction confirmed: ${hash}` });
+      const hash = await signSubmit(builder); const confirmed = await confirmTransaction(lucid, hash); if (!confirmed) throw new Error(`Transaction was submitted but not confirmed: ${hash}`); await refresh(); const label = availableActions.find((item) => item.id === action)?.label || "DEX transaction"; const done: TxLifecycleState = { status: "confirmed", operation: label, hash }; setTxState(done); writeStoredTx(txScope, address, done);
     } catch (cause) {
       if (isWalletChangedError(cause)) {
         // Invalidate the prepared quote and wallet-derived state; require an explicit reconnect.
@@ -227,10 +238,23 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
   })();
 
   async function checkPending() {
-    if (!pendingHash) return;
-    const response = await fetch(`/api/blockfrost/txs/${pendingHash}`, { cache: "no-store" });
-    if (!response.ok) { setMessage({ kind: "error", text: "Confirmation is not available yet. Check the explorer before retrying." }); return; }
-    await refresh(); setPendingHash(""); setMessage({ kind: "success", text: "Transaction confirmed." });
+    if (!txState || txState.status === "confirmed") return;
+    setCheckingTx(true);
+    setMessage(null);
+    try {
+      if (!await isTxConfirmedOnChain(txState.hash)) {
+        setMessage({ kind: "error", text: "Confirmation is not available yet. Check Cardanoscan before retrying." });
+        return;
+      }
+      await refresh();
+      const done: TxLifecycleState = { ...txState, status: "confirmed" };
+      setTxState(done);
+      writeStoredTx(txScope, address, done);
+    } catch {
+      setMessage({ kind: "error", text: "Unable to check confirmation. Try again." });
+    } finally {
+      setCheckingTx(false);
+    }
   }
 
   const connectButton = <button className="primary-button" type="button"
@@ -245,12 +269,13 @@ export default function DexWorkbench({ mode = "swap" }: { mode?: "swap" | "liqui
     {mode === "swap" && <DexSwapFields pools={pools} pool={pool} reverse={action === "swap-b"} amount={amount} estimate={estimate} balances={balances ?? {}} connected={Boolean(balances)} assetLabel={assetLabel} onAmount={setAmount} onPair={(id, direction) => { setSelected(id); setAction(direction); setAmount(""); setMessage(null); }} />}
     {mode !== "swap" && action !== "create" && <label className="field dex-field"><span className="field-label">Pool</span><select value={pool?.id ?? ""} onChange={(event) => setSelected(event.target.value)} disabled={!pools.length}>{pools.length ? pools.map((item) => <option key={item.id} value={item.id}>{assetLabel(item.assetB)} · {item.assetB.policyId.slice(0, 8)}…</option>) : <option>{loading ? "Loading pools..." : poolError ? "Pools unavailable" : "No active pools"}</option>}</select></label>}
     {action === "create" && <div className="dex-form-grid"><label className="field field-wide"><span className="field-label">Fraction asset unit</span><input value={asset} onChange={(event) => setAsset(event.target.value)} placeholder="policy ID + asset name hex" required /></label><label className="field"><span className="field-label">Initial tADA</span><input type="number" min="2" step="1" value={ada} onChange={(event) => setAda(event.target.value)} required /></label><label className="field"><span className="field-label">Initial fraction units</span><input type="number" min="1" step="1" value={fractionAmount} onChange={(event) => setFractionAmount(event.target.value)} required /></label></div>}
-    {action === "add" && <label className="field dex-field"><span className="field-label">{pool ? assetLabel(pool.assetA) + " to add" : "Quote asset to add"}</span><input type="text" inputMode="decimal" value={ada} onChange={(event) => setAda(event.target.value)} required /><span className="field-hint">The matching fraction amount is calculated from the current reserve ratio.</span></label>}
+    {action === "add" && <label className="field dex-field"><span className="field-label">{pool ? assetLabel(pool.assetA) + " to add" : "Quote asset to add"}</span><span className="input-with-unit"><input type="text" inputMode="decimal" value={ada} onChange={(event) => setAda(event.target.value)} required /><span className="input-unit-suffix" aria-hidden="true">{pool ? (pool.assetA.policyId ? "base units" : "tADA") : "tADA"}</span></span><span className="field-hint">The matching fraction amount is calculated from the current reserve ratio.</span></label>}
     {action === "remove" && <label className="field dex-field"><span className="field-label">LP units to burn</span><input type="number" inputMode="numeric" min="1" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} required /></label>}
     {preview && mode !== "swap" && <div className="execution-preview" aria-live="polite"><h3>Transaction preview</h3>{preview.lines.map((line) => <p key={line}>{line}</p>)}<p>{preview.warning}</p><p>Keep ADA available for the network fee and required output deposits.</p>{preview.error && <p role="alert" className="form-message error-message">{preview.error}</p>}</div>}
     {mode === "swap" && <div className="swap-quote-note" aria-live="polite">{preview && amount.trim() && <>{preview.lines.map((line) => <p key={line}>{line}</p>)}{preview.warning && <p>{preview.warning}</p>}{preview.error && <p role="alert" className="form-message error-message">{preview.error}</p>}</>}<p>{poolError ? "Pool data unavailable. Try Refresh." : loading && !pool ? "Loading pools..." : !pool ? "No active swap pairs are available in this deployment." : "Network fees are separate. Keep ADA available for fees and output deposits."}</p></div>}
+    {mode === "liquidity" && <div className="risk-callout" role="note"><strong>Factory pause disclosure</strong><p>If the DEX factory administrator pauses the factory, swaps and ordinary LP withdrawals are blocked until the factory is resumed.</p></div>}
     {mode === "admin" && !isAdmin && <p className="dex-warning">Connect the configured factory administrator to use these controls.</p>}{action === "destroy" && <div className="dex-warning">Destroying requires the admin wallet to hold and burn the pool&apos;s entire LP supply. All reserves return to that wallet.</div>}
     {mode === "swap" ? <div className="swap-submit">{!lucid ? connectButton : <button className="primary-button" type="submit" disabled={loading || Boolean(pendingHash) || !balances || !pool || !amount.trim() || Boolean(preview?.error) || !estimate}>{loading ? "Working…" : pendingHash ? "Awaiting confirmation" : !pool ? "No available pairs" : !amount.trim() ? "Enter an amount" : "Swap"}</button>}{walletError && !lucid && <p className="form-message error-message" role="alert">{walletError}</p>}</div> : <div className="form-footer"><p><span className="status-dot" /> {poolCount}</p>{mode === "liquidity" && !lucid ? connectButton : <button className="primary-button" type="submit" disabled={loading || Boolean(pendingHash) || !balances || Boolean(preview?.error) || (mode === "admin" && !isAdmin) || (action === "create" && !canCreatePool) || (!pool && action !== "create")}>{loading ? "Working…" : availableActions.find((item) => item.id === action)?.label} <span className="button-arrow">↗</span></button>}{walletError && !lucid && <p className="form-message error-message" role="alert">{walletError}</p>}</div>}
-  </fieldset></form>{pendingHash && <p className="form-message" role="status">Submitted; waiting for confirmation. <a href={`https://preprod.cardanoscan.io/transaction/${pendingHash}`} target="_blank" rel="noreferrer">View transaction</a> <button type="button" onClick={() => void checkPending().catch(() => setMessage({ kind: "error", text: "Unable to check confirmation. Try again." }))} disabled={loading}>Check confirmation</button></p>}{sessionError && <p className="form-message error-message" role="alert">{sessionError}</p>}{message && <p className={`form-message ${message.kind === "error" ? "error-message" : "success-message"}`}>{message.text}</p>}</div>
-  <div className="dex-pools"><div className="dex-pools-head"><div><span className="section-kicker">On-chain state</span><h3>Active pools</h3></div><button type="button" className="refresh-button" onClick={() => void refresh()} disabled={loading}>Refresh</button></div>{poolError ? <p className="dex-empty" role="alert">{poolError}</p> : loading && !pools.length ? <p className="dex-empty" role="status">Loading pools...</p> : pools.length === 0 ? <p className="dex-empty">No active pool is currently indexed.</p> : pools.map((item) => <article className="dex-pool" key={item.id}><div><strong>{assetLabel(item.assetB)} / {assetLabel(item.assetA)}</strong><code>{assetUnit(item.assetB)}</code></div><dl><div><dt>{item.assetA.policyId ? assetLabel(item.assetA) + " RESERVE" : "ADA RESERVE"}</dt><dd>{item.assetA.policyId ? format(item.reserveA) + " base units" : formatAda(item.reserveA) + " ADA"}</dd></div><div><dt>FRACTION RESERVE</dt><dd>{format(item.reserveB)} base units</dd></div><div><dt>LP supply</dt><dd>{format(item.liquidity)}</dd></div><div><dt>Fee</dt><dd>{Number(item.feeD - item.feeN) / Number(item.feeD) * 100}%</dd></div></dl></article>)}{deployment && <a className="explorer-link" href={`https://preprod.cardanoscan.io/address/${deployment.ammAddress}`} target="_blank" rel="noreferrer">Inspect DEX on Cardanoscan <span className="button-arrow">↗</span></a>}</div></section>;
+  </fieldset></form><TxLifecycleBanner state={txState} checking={checkingTx} onCheck={() => void checkPending()} onDismiss={() => setTxState(null)} />{sessionError && <p className="form-message error-message" role="alert">{sessionError}</p>}{message && <p className={`form-message ${message.kind === "error" ? "error-message" : "success-message"}`}>{message.text}</p>}</div>
+  <div className="dex-pools"><div className="dex-pools-head"><div><span className="section-kicker">On-chain state</span><h3>Active pools</h3></div><button type="button" className="refresh-button" onClick={() => void refresh()} disabled={loading}>Refresh</button></div>{poolError ? <p className="dex-empty" role="alert">{poolError}</p> : loading && !pools.length ? <p className="dex-empty" role="status">Loading pools...</p> : pools.length === 0 ? <p className="dex-empty">No active pool is currently indexed.</p> : pools.map((item) => <article className="dex-pool" key={item.id}><div><strong>{assetLabel(item.assetB)} / {assetLabel(item.assetA)}</strong><code>{assetUnit(item.assetB)}</code></div><dl><div><dt>{item.assetA.policyId ? assetLabel(item.assetA) + " reserve" : "tADA reserve"}</dt><dd>{item.assetA.policyId ? format(item.reserveA) + " base units" : formatAda(item.reserveA) + " tADA"}</dd></div><div><dt>Fraction reserve</dt><dd>{format(item.reserveB)} base units</dd></div><div><dt>LP supply</dt><dd>{format(item.liquidity)}</dd></div><div><dt>Fee</dt><dd>{Number(item.feeD - item.feeN) / Number(item.feeD) * 100}%</dd></div></dl></article>)}{deployment && <a className="explorer-link" href={`https://preprod.cardanoscan.io/address/${deployment.ammAddress}`} target="_blank" rel="noreferrer">Inspect DEX on Cardanoscan <span className="button-arrow">↗</span></a>}</div></section>;
 }

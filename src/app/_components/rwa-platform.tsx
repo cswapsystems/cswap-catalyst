@@ -68,7 +68,7 @@ function WalletDirectory() {
 }
 
 function SidePanel() {
-  const content = ["Add the asset details", "Attach supporting documents", "Review and sign in your wallet"];
+  const content = ["Classify the asset & reference", "Add issuer & valuation details", "Attach public evidence & sign mint"];
   const title = "From asset to token.";
   const icon = "RWA";
   return <aside className="side-panel"><span className="panel-eyebrow">How it works</span><div className="panel-orbit"><i /><i /><b>{icon}</b></div><h3>{title}</h3><p className="panel-copy">Review the asset documentation and exact token identity. An on-chain token does not independently verify the underlying asset.</p><div className="benefit-list">{content.map((item, index) => <div key={item}><span>0{index + 1}</span>{item}</div>)}</div></aside>;

@@ -16,7 +16,7 @@ export default function DexPoolsDirectory() {
   const [error, setError] = useState("");
 
   const label = useCallback((asset: AssetClass) => {
-    if (!asset.policyId) return "ADA";
+    if (!asset.policyId) return "tADA";
     const unit = assetUnit(asset);
     return assetDisplayName(unit, displayName(asset), assetNames);
   }, [assetNames]);
@@ -60,10 +60,10 @@ export default function DexPoolsDirectory() {
     {rows.length > 0 && <div className="pools-list">{rows.map(({ pool, token, quote, nativeQuote, price }) => <article className="pool-directory-row" key={pool.id}>
       <div className="pool-directory-pair"><span className="pool-pair-icon" aria-hidden="true">⇄</span><div><h3>{token} / {quote}</h3><code title={assetUnit(pool.assetB)}>{shortUnit(assetUnit(pool.assetB))}</code></div></div>
       <dl className="pool-directory-metrics">
-        <div><dt>Trading price</dt><dd>{price} {nativeQuote ? `${quote} base units` : "ADA"}</dd></div>
-        <div><dt>{nativeQuote ? "Liquidity (quote × 2)" : "Liquidity (ADA × 2)"}</dt><dd>{nativeQuote ? format(pool.reserveA * BigInt(2)) + ` ${quote} base units` : formatAda(pool.reserveA * BigInt(2)) + " ADA"}</dd></div>
-        <div><dt>{nativeQuote ? `${quote} RESERVE` : "ADA RESERVE"}</dt><dd>{nativeQuote ? format(pool.reserveA) + " base units" : formatAda(pool.reserveA) + " ADA"}</dd></div>
-        <div><dt>FRACTION RESERVE</dt><dd>{format(pool.reserveB)} base units</dd></div>
+        <div><dt>Trading price</dt><dd>{price} {nativeQuote ? `${quote} base units` : "tADA"}</dd></div>
+        <div><dt>{nativeQuote ? "Liquidity (quote × 2)" : "Liquidity (tADA × 2)"}</dt><dd>{nativeQuote ? format(pool.reserveA * BigInt(2)) + ` ${quote} base units` : formatAda(pool.reserveA * BigInt(2)) + " tADA"}</dd></div>
+        <div><dt>{nativeQuote ? `${quote} reserve` : "tADA reserve"}</dt><dd>{nativeQuote ? format(pool.reserveA) + " base units" : formatAda(pool.reserveA) + " tADA"}</dd></div>
+        <div><dt>Fraction reserve</dt><dd>{format(pool.reserveB)} base units</dd></div>
         <div><dt>Swap fee</dt><dd>{(Number(pool.feeD - pool.feeN) / Number(pool.feeD) * 100).toLocaleString("en-US", { maximumFractionDigits: 4 })}%</dd></div>
       </dl>
       <Link className="primary-button pool-directory-trade" href={`/dex?pool=${encodeURIComponent(pool.id)}`}>Trade pair <span className="button-arrow" aria-hidden="true">↗</span></Link>
