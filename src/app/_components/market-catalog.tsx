@@ -52,6 +52,14 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
   const [sort, setSort] = useState("default");
   const [list, setList] = useState(false);
   const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  async function copyValue(key: string, value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedKey(key);
+      window.setTimeout(() => setCopiedKey((current) => current === key ? null : current), 1600);
+    } catch { /* Clipboard may be unavailable in restricted contexts. */ }
+  }
   useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("q")?.trim();
     if (initial) setQuery(initial);
@@ -101,8 +109,8 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
     {error || !results.length ? <div className={styles.empty} role={error ? "alert" : "status"}>
       {loading ? <p>Loading listings…</p> : <>
         <Storefront />
-        <h2>{error ? "Listings are unavailable" : listings.length ? "No matching listings" : "No listings yet"}</h2>
-        <p>{error ? "We couldn’t load the marketplace. Try refreshing in a moment." : listings.length ? "Try another search or show all listings." : "Choose an asset in your portfolio to list it for sale."}</p>
+        <h2>{error ? "Listings are unavailable" : source === "pool" && !needle && listings.length ? "No pool inventory listed" : listings.length ? "No matching listings" : "No listings yet"}</h2>
+        <p>{error ? "We couldn’t load the marketplace. Try refreshing in a moment." : source === "pool" && !needle && listings.length ? "Assets acquired through Instant Sell appear here once listed by the shared pool." : listings.length ? "Try another search or show all listings." : "Choose an asset in your portfolio to list it for sale."}</p>
         {error ? <button onClick={refresh}>Try again</button> : listings.length ? <button onClick={() => {setQuery(""); setSource("all");}}>Clear filters</button> : <Link href="/my-assets">Open portfolio <Icon name="arrow"/></Link>}
       </>}
     </div> : <div className={list ? styles.rows : styles.grid} aria-busy={loading}>
@@ -123,8 +131,8 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
             <span className={styles.source}>{item.settlement === "pool" ? "Pool inventory" : "P2P"} · {item.quantity.toLocaleString("en-US")} {item.quantity === BigInt(1) ? "unit" : "units"}</span>
             <h2><Link href={href}>{name} <Icon name="arrow"/></Link></h2>
             {original && <small>Fraction of {label(original)} · {item.fraction?.totalFractions.toString()} total</small>}
-            <details><summary>Asset details</summary><small>Asset ID</small><code>{id}</code><small>Seller</small><code>{item.seller}</code>
-              {item.priceAsset.policyId && <><small>Payment asset</small><code>{marketUnit(item.priceAsset)}</code></>}
+            <details><summary>Asset details</summary><small>Asset ID</small><div className={styles.detailRow}><code>{id}</code><button type="button" className={styles.copyButton} onClick={() => void copyValue(item.id + ":id", id)}>{copiedKey === item.id + ":id" ? "Copied" : "Copy"}</button></div><small>Seller</small><div className={styles.detailRow}><code>{item.seller}</code><button type="button" className={styles.copyButton} onClick={() => void copyValue(item.id + ":seller", item.seller)}>{copiedKey === item.id + ":seller" ? "Copied" : "Copy"}</button></div>
+              {item.priceAsset.policyId && <><small>Payment asset</small><div className={styles.detailRow}><code>{marketUnit(item.priceAsset)}</code><button type="button" className={styles.copyButton} onClick={() => void copyValue(item.id + ":pay", marketUnit(item.priceAsset))}>{copiedKey === item.id + ":pay" ? "Copied" : "Copy"}</button></div></>}
               <Link href={href}>Metadata &amp; attestation ↗</Link></details>
           </div>
           <div className={styles.purchase}>

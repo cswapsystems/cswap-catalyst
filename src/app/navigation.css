@@ -44,7 +44,8 @@
 .header-wallet-recent > button:disabled { opacity:.5; cursor:not-allowed; }
 .header-wallet-forget { padding:5px; border:0; background:transparent; color:#ffb4a9; font-size:11px; }
 .app-context-bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 max(24px, calc((100vw - 1280px) / 2)); min-height: 54px; border-bottom: 1px solid #292c29; background: #111411; }
-.app-section-nav { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 3px; overflow-x: auto; border: 0; border-radius: 0; background: transparent; scrollbar-width: thin; scrollbar-color: #4a554a transparent; }
+.app-section-nav { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 6px 3px; overflow-x: auto; border: 0; border-radius: 0; background: transparent; scrollbar-width: none; -ms-overflow-style: none; }
+.app-section-nav::-webkit-scrollbar { display: none; }
 .app-section-nav a { flex: 0 0 auto; min-height: 40px; padding: 10px 12px; color: var(--muted); font-size: 12px; white-space: nowrap; border-radius: 6px; }
 .app-section-nav a.active { color: var(--ink); background: #252d25; box-shadow: none; }
 .app-section-label { flex: 0 0 auto; padding-right: 18px; margin-right: 8px; border-right: 1px solid var(--line); color: #d5ded5; font-size: 12px; font-weight: 600; }
@@ -78,13 +79,16 @@
   .app-section-label { display: none; }
 }
 @media (max-width: 700px) {
-  .app-header { padding-inline: 16px; }
+  .app-header { min-height: 0; gap: 6px; padding: 8px 14px 6px; }
   .app-brand-suffix { display: none; }
-  .app-primary-nav { width: 100%; justify-content: space-between; padding: 4px 0; }
-  .app-primary-nav a { flex: 1; padding-inline: 8px; font-size: 13px; }
-  .app-context-bar { gap: 8px; padding-inline: 16px; }
+  .app-primary-nav { width: 100%; justify-content: space-between; padding: 2px 0; }
+  .app-primary-nav a { flex: 1; min-height: 36px; padding: 6px 8px; font-size: 13px; }
+  .header-disclosure > summary { min-height: 36px; padding: 6px 10px; }
+  .app-header .wallet-button { min-height: 36px; padding: 6px 10px; }
+  .app-context-bar { flex-wrap: wrap; gap: 4px 10px; min-height: 36px; padding: 4px 14px; }
+  .app-section-nav { width: 100%; padding: 2px 0; gap: 2px; }
+  .app-section-nav a { min-height: 34px; padding: 6px 9px; font-size: 12px; }
   .app-network-label > span { display: none; }
-  .app-section-nav a { padding-inline: 10px; }
   .header-wallet-label { display: inline; }
   .header-wallet-address { display: none; }
   .workflow-links { grid-template-columns: 1fr; gap: 8px; }
@@ -93,7 +97,7 @@
   .portfolio-workflows > a { gap: 7px; min-height: 76px; padding: 12px; }
   .portfolio-workflows h2 { font-size: 13px; line-height: 1.35; }
   .portfolio-workflows p { display: none; }
-  .platform-shell .hero { padding-block: 28px 24px; align-items: start; }
+  .platform-shell .hero { padding-block: 22px 20px; align-items: start; }
   .platform-shell .hero p { font-size: 15px; }
   .page-main .marketplace-card > .section-heading { flex-direction: column; gap: 12px; }
   .page-main .marketplace-card, .page-main .marketplace-book { padding: 20px; }

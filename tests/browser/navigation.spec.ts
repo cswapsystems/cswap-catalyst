@@ -360,3 +360,39 @@ test("unconfigured wallet memory stays silent without an error banner", async ({
   await expect(page.locator("header").getByText(/Wallet history is unavailable/)).toHaveCount(0);
   await expect(page.locator("header").getByText("Recently connected on this browser")).toHaveCount(0);
 });
+
+test("mint form shows live counters and required markers, and mobile DEX sub-nav fits cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/mint");
+  await expect(page.getByText("0 / 32 bytes")).toBeVisible();
+  await expect(page.getByText("0 / 500 chars")).toBeVisible();
+  await page.getByLabel(/Token name/).fill("HVU-012");
+  await expect(page.getByText("7 / 32 bytes")).toBeVisible();
+  await page.goto("/dex/pools");
+  const nav = page.getByRole("navigation", { name: "Exchange navigation", exact: true });
+  await expect(nav.getByRole("link", { name: "Launch a pool" })).toBeVisible();
+  const fits = await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+});
+
+test("inline risk callouts and pending-to-confirmed tx lifecycle banners render cleanly", async ({ page }) => {
+  await page.goto("/fractionalize");
+  await expect(page.getByText("Irreversible full-burn vault lock-in")).toBeVisible();
+  await page.goto("/dex/liquidity");
+  await expect(page.getByText("Factory pause disclosure")).toBeVisible();
+  await page.goto("/dex/launch");
+  await expect(page.getByText(/Factory pause & funded escrow disclosure/)).toBeVisible();
+  const address = await mockWallet(page);
+  const hash = "cd".repeat(32);
+  await page.route(`**/api/blockfrost/txs/${hash}`, route => route.fulfill({ json: { hash } }));
+  await page.goto("/mint");
+  await page.evaluate(({ address, hash }) => {
+    localStorage.setItem("cswap.pending-tx.preprod.v1.mint." + address, JSON.stringify({ status: "pending", operation: "Demo RWA mint", hash }));
+  }, { address, hash });
+  await page.reload();
+  await connectHeaderWallet(page);
+  await expect(page.getByText("Pending confirmation")).toBeVisible();
+  await expect(page.getByRole("link", { name: /View on Cardanoscan/ })).toHaveAttribute("href", "https://preprod.cardanoscan.io/transaction/" + hash);
+  await page.getByRole("button", { name: "Check confirmation" }).click();
+  await expect(page.getByText("Confirmed on-chain")).toBeVisible();
+});

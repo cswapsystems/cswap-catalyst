@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { adaUnit } from "@/lib/cardano-network";
 import { useWallet } from "./wallet-context";
 import { readSharedPool, assertFreshPool } from "@/lib/protocol/shared-pool-client";
 import { readInventory } from "@/lib/protocol/inventory";
@@ -32,7 +33,7 @@ export default function ReservesWorkbench({ revision = 0 }: { revision?: number 
   useEffect(() => { void refresh(); }, [refresh, revision]);
   const transaction = useMarketTransaction(refresh, "shared reserve or LP update");
   const blocked = transaction.busy || Boolean(transaction.hash) || loading;
-  const display = (value: bigint) => pool?.quote.policyId ? value.toString() + " quote base units" : formatAda(value) + " ADA";
+  const display = (value: bigint) => pool?.quote.policyId ? value.toLocaleString("en-US") + " quote base units" : formatAda(value) + ` ${adaUnit}`;
   let preview = "", invalid = "", final = false;
   let parsedAmount: bigint | null = null;
   try {
@@ -62,7 +63,7 @@ export default function ReservesWorkbench({ revision = 0 }: { revision?: number 
     {!lucid && <button type="button" className="primary-button" onClick={() => void connect()}>Connect wallet</button>}
     {error && <p role="alert" className="form-message error-message">{error}</p>}
     {pool && <>
-      <div className="execution-preview"><code>{marketUnit(pool.quote)}</code><p>Cash: {display(pool.cash)} · Protected: {display(pool.minimum)}</p><p>Available cash: {display(pool.cash > pool.minimum ? pool.cash - pool.minimum : BigInt(0))}</p><p>Inventory cost basis: {display(pool.cost)} · Ask value: {display(pool.inventory)} · Open listings: {pool.count.toString()}</p><p>LP supply: {pool.supply.toString()} · Your wallet: {held.toString()} LP units</p><p>Deposit equity is cash + acquisition cost. Ask value is not cash. Partial withdrawals give up burned shares’ inventory exposure and pay only available cash.</p>{pool.paused && <p>Pool paused. Deposits and trading stop; cash-only withdrawals and top-ups remain available.</p>}</div>
+      <div className="execution-preview"><code>{marketUnit(pool.quote)}</code><p>Cash: {display(pool.cash)} · Protected: {display(pool.minimum)}</p><p>Available cash: {display(pool.cash > pool.minimum ? pool.cash - pool.minimum : BigInt(0))}</p><p>Inventory cost basis: {display(pool.cost)} · Ask value: {display(pool.inventory)} · Open listings: {pool.count.toLocaleString("en-US")}</p><p>LP supply: {pool.supply.toLocaleString("en-US")} · Your wallet: {held.toLocaleString("en-US")} LP units</p><p>Deposit equity is cash + acquisition cost. Ask value is not cash.</p>{pool.paused && <p>Pool paused. Deposits and trading stop; cash-only withdrawals and top-ups remain available.</p>}</div>
       {pool.closing ? <section className="execution-preview"><h3>Final LP exit in progress</h3><code>{pool.closing.recipient}</code><p>{pool.count.toString()} listings still to return, one transaction per listing. Only the recorded LP signs recovery.</p>
         {inventory?.listings.map((listing) => <div className="position-card" key={listing.id}><div><code>{listing.unit}</code><p>{listing.quantity.toString()} units</p></div><button type="button" disabled={blocked || address !== pool.closing?.recipient} onClick={() => void execute({ kind: "return", listing })}>Return to exiting LP</button></div>)}
         <button type="button" className="primary-button" disabled={blocked || Boolean(pool.count || pool.cost || pool.inventory) || address !== pool.closing.recipient || !pool.scripts.identity} onClick={() => void execute({ kind: "complete" })}>Complete exit</button>
@@ -73,6 +74,7 @@ export default function ReservesWorkbench({ revision = 0 }: { revision?: number 
         <p className="wallet-assets-note">{mode === "withdraw" ? "Enter whole LP units. The cash payout is shown in ADA." : pool.quote.policyId ? "Use the exact native quote asset's base units." : "Enter ADA (up to six decimal places). Transactions convert it to lovelace on-chain."}</p>
         {mode === "withdraw" && <><label><input type="checkbox" checked={acceptZero} onChange={(event) => setAcceptZero(event.target.checked)} /> I accept burning these shares even if the cash payout is zero.</label><label><input type="checkbox" checked={acceptExit} onChange={(event) => setAcceptExit(event.target.checked)} /> If this burns the final supply, I accept starting the multi-transaction inventory recovery and exit.</label></>}
         {preview && <p className="execution-preview">{preview}</p>}{invalid && <p role="status">{invalid}</p>}
+        {(mode === "deposit" || mode === "withdraw") && <div className="risk-callout" role="note"><strong>Early LP exit economics</strong><p>LP shares mint against pool cash plus inventory acquisition cost, but non-final withdrawals pay only your share of cash above the protected reserve. Exiting early forfeits your share of open inventory and the reserve floor to remaining LPs.</p></div>}
         <button type="button" className="primary-button" disabled={parsedAmount === null || Boolean(invalid) || (mode === "deposit" && pool.paused)} onClick={() => {
           if (parsedAmount === null) return;
           void execute(mode === "withdraw" ? { kind: "withdraw", burned: parsedAmount, acceptZero } : { kind: mode, amount: parsedAmount });
