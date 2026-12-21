@@ -1,0 +1,27 @@
+* { box-sizing: border-box }
+body { margin: 0; background: radial-gradient(ellipse at top left,#143125,transparent 55%),#0a0e0c; color: #f6fff9; min-height: 100vh; font: 16px/1.5 system-ui,sans-serif; overflow-wrap: anywhere; color-scheme: dark }
+header, .row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center }
+header { padding: 20px 5%; background: #0d120f; border-bottom: 1px solid #23372d }
+header span, small, .label, summary::marker { color: #78fa98 }
+header span { font-size: 24px; vertical-align: middle }
+main { margin: clamp(36px,7vw,88px) auto; width: min(90%,780px) }
+.label { text-transform: uppercase; letter-spacing: .16em; font: bold 12px system-ui }
+h1 { font-size: clamp(40px,7vw,64px); letter-spacing: -.055em; margin: 6px 0 }
+h2 { margin: 0; letter-spacing: -.03em }
+p { color: #b4c6bb; margin: 8px 0 20px; max-width: 62ch }
+section, .asset { background: #141c18; border: 1px solid #304338; border-radius: 22px; padding: clamp(18px,4vw,34px); margin: 32px 0 }
+button, input { border: 1px solid #425449; color: inherit; font: inherit; background: #101713; border-radius: 12px; padding: 10px 14px; max-width: 100%; margin: 4px 6px 4px 0 }
+button, summary { cursor: pointer }
+button:hover, input:focus { border-color: #78fa98 }
+button:disabled { opacity: .6 }
+.choice { background: #74fa96; color: #0c2313; display: flex; justify-content: space-between; font-weight: 700; width: 100%; padding: 16px 20px; margin: 12px 0 }
+.choice:hover { background: #a0ffb9 }
+.balance { background: linear-gradient(120deg,#193f2c,#101b15) }
+.balance h2 { font-size: clamp(30px,5vw,48px); margin-bottom: 18px }
+.balance p { margin: 18px 0 0 }
+.asset { margin: 10px 0; padding: 18px; border-radius: 14px }
+.asset p { margin: 14px 0 0 }
+.asset strong { float: right; color: #8af5ae }
+.asset summary { display: flow-root list-item }
+code { display: block; margin-top: 6px }
+[role=alert] { color: #ffce93 }
