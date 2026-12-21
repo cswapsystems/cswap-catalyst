@@ -50,7 +50,7 @@ these values are inlined during `next build`.
 The Preprod Demeter port base is
 `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`. The supplied Mainnet
 port base is `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0`, but the
-application's Mainnet build and signing remain gated. Keep their keys separate
+read-only Mainnet preview has no chain proxy or signing routes. Keep their keys separate
 and server-only; never embed a key in the URL or a `NEXT_PUBLIC_` variable.
 Demeter accepts `project_id` headers. Its port supplies the application's chain
 reads, submission and evaluation; the self-hosted Dolos endpoint is no longer

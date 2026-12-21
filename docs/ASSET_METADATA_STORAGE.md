@@ -45,3 +45,14 @@ Attach only that stack's `ComputeRoleArn` to the Mainnet Amplify branch, and con
 File uploads happen before transaction submission. If signing is cancelled, the public files may remain in S3 without an NFT. Store by digest so a retry reuses those exact objects. If an issuer changes a record, publish a new document with a new digest and preserve the old document; the original CIP-25 pointer stays fixed. Legal register changes happen in the issuer's controlled system and are outside this public metadata upload flow.
 
 The Preprod API was checked with a generated payment-key account: an unsigned request returned 401; a signed PNG upload returned 200; CloudFront returned the same bytes and SHA-256 digest. Unit tests cover signature binding to network, hash and expiry, address/network rejection, media validation and origin matching. A complete real-browser mint still needs acceptance with supported CIP-30 wallets, including image, redacted PDF, manifest, transaction signing, chain confirmation and displayed links. Test changed files after signing, expired authorization, oversized files, malformed manifests and wallet account switching before treating the full workflow as accepted. A wallet without `signData` cannot use this mint upload flow.
+
+## Verified Mainnet infrastructure (2026-12-19)
+
+Stack `cswap-asset-metadata-mainnet` in us-west-1 completed. Amplify app `d1g3uigoyq3hsb`, branch `mainnet`, uses compute role `cswap-asset-upload-mainnet-us-west-1` with PutObject under `assets/*`. Automatic builds remain disabled. The read-only Mainnet preview excludes the upload route. This storage configuration is reserved for a future release.
+
+```text
+ASSET_FILES_BUCKET=cswap-rwa-assets-mainnet-515048575435
+ASSET_FILES_REGION=us-west-1
+ASSET_FILES_PUBLIC_BASE_URL=https://d10uvxr85iwg2l.cloudfront.net
+ASSET_FILES_ALLOWED_ORIGIN=https://mainnet.d1g3uigoyq3hsb.amplifyapp.com
+```

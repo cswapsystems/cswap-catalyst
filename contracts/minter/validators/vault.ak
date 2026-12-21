@@ -69,11 +69,8 @@ validator vault {
     // The vault UTxO must actually hold the NFT
     expect has_nft(input.output.value, d.nft_policy, d.nft_name)
 
-    when redeemer is {
-      Withdraw ->
-        burns_exactly_all_fractions(self, d)
-          && nft_paid_to_pubkey(self, d)
-    }
+    let Withdraw = redeemer
+    burns_exactly_all_fractions(self, d) && nft_paid_to_pubkey(self, d)
   }
 }
 

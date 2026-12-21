@@ -41,16 +41,9 @@ consume its API, so do not configure historical API URLs; follow
 
 The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) identifies the confirmed new contracts. Old outputs were not migrated. Contract deployment and website publication are distinct operations.
 
-## Mainnet remains gated
+## Read-only Mainnet and Preprod releases
 
-The application includes Preprod-only identities and wallet guards. Mainnet requires reviewed mainnet contracts, manifests, credentials, network handling and acceptance testing. Changing only `NEXT_PUBLIC_CARDANO_NETWORK` is insufficient; do not enable automatic mainnet publication on that basis.
-
-### Separate mainnet branch
-
-Amplify must connect `preprod` to the Preprod website and
-`mainnet` to a **separate** mainnet website/branch. Do not repoint the existing
-Preprod app or domain at `mainnet`. The `main` branch may continue to build for
-Preprod, but it is not the mainnet publication branch.
+Develop on `main`. Release separately through `preprod` and `mainnet`. The live Preprod site still serves legacy positions. The manifests on `main` target the fresh governance contracts. Before promoting to Preprod, complete acceptance on a separate client and preserve a working path for legacy positions. See [governance](MAINNET_GOVERNANCE.md).
 
 The repository buildspec dispatches on Amplify's `AWS_BRANCH`. A `mainnet`
 build requires `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`; `main` and `preprod`
@@ -60,20 +53,11 @@ server-side Blockfrost project ID as branch overrides in the confirmed Amplify
 application; app-level variables can otherwise be inherited by both branches.
 The project ID must never be prefixed `NEXT_PUBLIC_`.
 
-For now, `npm run build:mainnet` intentionally fails even with the network set.
-The app uses the selected network for wallet checks, signing, recovery,
-explorers and provider routing. Only Preprod has reviewed deployment records
-in `src/lib/deployments.ts`. Mainnet has no fallback. Keep both the build gate
-and the separate manifest check in place until release review.
+The [Mainnet preview](https://mainnet.d1g3uigoyq3hsb.amplifyapp.com) reads balances through the connected wallet. The build selects only preview pages, verifies an explicit route allowlist and excludes APIs, signing and submission. Amplify does not copy server credentials into the Mainnet preview. Keep automatic builds disabled.
 
-Configure `BLOCKFROST_API_URL` and `BLOCKFROST_PROJECT_ID` together on each
-branch. Use the credential-free URL
-`https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0` for Mainnet.
-The proxy accepts network-matched Demeter and Blockfrost endpoints only.
-Amplify runs the existing tests with Preprod defaults. An isolated Mainnet
-test file checks provider routing, wallet access and recovery without keys.
+To verify locally, set `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`, run `npm run build:mainnet`, then `node tests/mainnet-preview.mjs` with Playwright Chromium installed. Rebuild for Preprod before running its browser tests. Only Preprod has reviewed deployment records in `src/lib/deployments.ts`.
 
-Before enabling publication, complete the following steps.
+Before enabling Mainnet transactions, complete the following steps.
 
 1. Audit and approve the intended contracts and economic/authority model.
 2. Deploy fresh mainnet Marketplace and DEX identities using protected mainnet
