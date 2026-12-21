@@ -39,7 +39,7 @@
 .search input { background: transparent; height: 44px; border: 0; min-width: 0; width: 100%; color: white; padding: 0; }
 .search input:focus-visible { outline: none; }
 .search input::placeholder { color: #9ca79e; }
-.controls select { color-scheme: dark; -webkit-appearance: none; appearance: none; height: 44px; line-height: 42px; padding: 0 34px 0 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23adb7b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+.controls select { color-scheme: dark; -webkit-appearance: none; -moz-appearance: none; appearance: none; height: 44px; line-height: 42px; padding: 0 34px 0 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23adb7b0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
 .views { padding: 4px; gap: 3px; }
 .views button, .catalog .refresh { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; color: var(--sub); border-radius: 7px; }
 .catalog .refresh { width: 46px; height: 46px; border-radius: 10px; }
@@ -60,8 +60,8 @@
 .details { padding: 18px 18px 0; min-width: 0; }
 .source { font-size: 12px; font-weight: 600; color: #a7dfb1; }
 .details h2 { font-size: 21px; line-height: 1.25; margin: 7px 0; letter-spacing: -.4px; }
-.details h2 a { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; }
-.details h2 svg { vertical-align: middle; color: var(--sub); }
+.details h2 a { display: inline; }
+.details h2 svg { display: inline-block; vertical-align: -0.14em; margin-left: 5px; color: var(--sub); }
 .card small, .card summary { display: block; font-size: 13px; color: var(--sub); line-height: 1.5; }
 .card summary { display: list-item; cursor: pointer; }
 .details details a { color: var(--lime); font-size: 13px; }
