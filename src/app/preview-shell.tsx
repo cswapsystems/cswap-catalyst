@@ -90,7 +90,7 @@ export default function PreviewShell({ children }: { children: ReactNode }) {
   const current = path === "/" ? "/marketplace" : path;
   return <>
     <header>
-      <strong><span aria-hidden="true">❖</span> CSWAP Systems</strong>
+      <strong><span aria-hidden="true">❖</span> CSWAP RWA - Catalyst</strong>
       <small>● Cardano Mainnet · Read-only preview</small>
       <button className="primary" onClick={connect}>{account ? account.wallet.name + " · " + formatWalletAda(account.lovelace) + " ADA" : "Connect wallet"}</button>
     </header>

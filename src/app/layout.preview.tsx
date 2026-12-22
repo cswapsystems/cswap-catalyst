@@ -3,7 +3,7 @@ import "./preview.css";
 import PreviewShell from "./preview-shell";
 
 export const metadata = {
-  title: "CSWAP Systems | Mainnet preview",
+  title: "CSWAP RWA - Catalyst | Mainnet preview",
   robots: { index: false, follow: false },
 };
 

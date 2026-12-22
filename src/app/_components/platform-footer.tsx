@@ -3,7 +3,7 @@ import { networkNotice } from "@/lib/cardano-network";
 
 export default function PlatformFooter() {
   return <footer>
-    <span>CSWAP Systems</span>
+    <span>CSWAP RWA - Catalyst</span>
     <span>{networkNotice}</span>
     <div>
       <Link href="/protocol">Protocol status</Link>
