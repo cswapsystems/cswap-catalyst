@@ -17,7 +17,7 @@ const hostGrotesk = Host_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "CSWAP Systems | Real-world assets",
+  title: "CSWAP RWA - Catalyst",
   description: "A calm workspace for minting, fractionalizing, liquidating, and listing RWA tokens.",
 };
 
