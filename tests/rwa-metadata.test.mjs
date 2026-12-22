@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ipfsUriFromSha256 } from "../src/lib/asset-upload.ts";
 import {
   buildRwaManifest,
   buildRwaManifestPreview,
@@ -9,8 +10,8 @@ import {
 } from "../src/lib/rwa-metadata.ts";
 
 const documents = {
-  image: { uri: `https://assets.example.com/assets/image/${"a".repeat(64)}.jpg`, mediaType: "image/jpeg", sha256: "a".repeat(64) },
-  authenticityProof: { uri: `https://assets.example.com/assets/proof/${"b".repeat(64)}.pdf`, mediaType: "application/pdf", sha256: "b".repeat(64) },
+  image: { uri: ipfsUriFromSha256("a".repeat(64)), mediaType: "image/jpeg", sha256: "a".repeat(64) },
+  authenticityProof: { uri: ipfsUriFromSha256("b".repeat(64)), mediaType: "application/pdf", sha256: "b".repeat(64) },
 };
 
 function realEstateInput() {
@@ -85,14 +86,17 @@ test("rejects malformed values and future dates", () => {
 test("preview provides a complete basic template before fields are filled", () => {
   const preview = buildRwaManifestPreview(initialRwaMetadataInput);
   assert.equal(preview.category, "real-estate");
-  assert.equal(preview.documents.image.uri, "https://assets.example.com/assets/image/<sha256>.jpg");
+  assert.equal(preview.documents.image.uri, "ipfs://<image-cid-from-sha256>");
   assert.ok(preview.realEstate.titleOrParcelReference);
 });
 
 test("server-side manifest guard rejects arbitrary JSON and invalid document URIs", () => {
   assert.equal(isRwaManifestDocument({ hello: "world" }), false);
   const manifest = buildRwaManifest(realEstateInput(), documents, "2026-02-01T00:00:00.000Z");
+  // Legacy HTTPS document URIs remain valid alongside ipfs:// CIDs.
+  assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, uri: `https://assets.example.com/assets/image/${"a".repeat(64)}.jpg` } } }), true);
   assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, uri: "http://example.com/image.jpg" } } }), false);
+  assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, uri: "ipfs://not-a-cid" } } }), false);
   assert.equal(isRwaManifestDocument({ ...manifest, documents: { ...manifest.documents, image: { ...documents.image, sha256: "bad" } } }), false);
   assert.equal(isRwaManifestDocument({ ...manifest, ownership: { ...manifest.ownership, registerOfRecord: "onchain" } }), false);
 });

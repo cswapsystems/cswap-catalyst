@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { useWallet } from "./wallet-context";
 import { assertWalletSession } from "@/lib/wallet-guard";
 import { assetDisplayName, cachedAssetName, loadAssetNames } from "@/lib/asset-display-name";
+import { confirmTransaction } from "@/lib/transaction-confirmation";
+import TxLifecycleBanner, { isTxConfirmedOnChain, readStoredTx, writeStoredTx, type TxLifecycleState } from "./tx-lifecycle-banner";
 
 type WalletUtxo = { amount?: Array<{ unit?: string; quantity?: string }> };
 type WalletAsset = { unit: string; quantity: string; name: string; fractionUnit?: string; requiredFractions?: string; owner?: string };
@@ -122,10 +124,34 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
   const [assetStatus, setAssetStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [selectedUnit, setSelectedUnit] = useState(initialAssetUnit);
   const [fractionCount, setFractionCount] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
+  const [txState, setTxState] = useState<TxLifecycleState | null>(null);
+  const [checkingTx, setCheckingTx] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const selectedAsset = assets.find((asset) => asset.unit === selectedUnit);
+
+  useEffect(() => {
+    setTxState(readStoredTx("vault", address));
+  }, [address]);
+
+  async function checkVaultConfirmation() {
+    if (!txState || txState.status === "confirmed") return;
+    setCheckingTx(true);
+    setError(null);
+    try {
+      if (!await isTxConfirmedOnChain(txState.hash)) {
+        setError("Confirmation is not available yet. Check Cardanoscan before retrying.");
+        return;
+      }
+      const confirmed: TxLifecycleState = { ...txState, status: "confirmed" };
+      setTxState(confirmed);
+      writeStoredTx("vault", address, confirmed);
+    } catch {
+      setError("Unable to check confirmation right now. Check Cardanoscan and retry.");
+    } finally {
+      setCheckingTx(false);
+    }
+  }
 
   useEffect(() => {
     if (!address || (mode !== "split" && !lucid)) {
@@ -164,13 +190,12 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
     setMode(nextMode);
     setSelectedUnit("");
     setFractionCount("");
-    setMessage(null);
     setError(null);
   }
 
   async function reviewFractions() {
-    setMessage(null);
     setError(null);
+    if (txState?.status === "pending") { setError("A vault transaction is already awaiting confirmation."); return; }
     if (!address) { setError("Connect wallet before fractionalizing an asset."); return; }
     if (!selectedAsset) { setError("Select an asset from your connected wallet."); return; }
     if (!/^[1-9]\d*$/.test(fractionCount)) { setError("Enter a whole number of fractions greater than zero."); return; }
@@ -234,9 +259,24 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
           .complete();
         await assertWalletSession(lucid, address);
         const txHash = await (await tx.sign.withWallet().complete()).submit();
-        setMessage("Combine submitted " + txHash + ". Check confirmation before using the original asset.");
+        const pending: TxLifecycleState = {
+          status: "pending",
+          operation: "Vault combine",
+          hash: txHash,
+          assetUnit: datum.nftUnit,
+          note: "Full fraction supply burned and original NFT returned to your wallet.",
+        };
+        setTxState(pending);
+        writeStoredTx("vault", address, pending);
         setSelectedUnit("");
         setFractionCount("");
+        try {
+          if (await confirmTransaction(lucid, txHash)) {
+            const confirmed: TxLifecycleState = { ...pending, status: "confirmed" };
+            setTxState(confirmed);
+            writeStoredTx("vault", address, confirmed);
+          }
+        } catch { /* Pending banner remains visible with Cardanoscan + Check confirmation. */ }
         return;
       }
 
@@ -264,9 +304,24 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
         .complete();
       await assertWalletSession(lucid, address);
       const txHash = await (await tx.sign.withWallet().complete()).submit();
-      setMessage("Fractionalization submitted: " + txHash + ". The NFT is locked in the vault and fractions were sent to your wallet.");
+      const pending: TxLifecycleState = {
+        status: "pending",
+        operation: "Asset fractionalization",
+        hash: txHash,
+        assetUnit: selectedAsset.unit,
+        note: "Original NFT locked in the vault and fraction tokens delivered to your wallet.",
+      };
+      setTxState(pending);
+      writeStoredTx("vault", address, pending);
       setSelectedUnit("");
       setFractionCount("");
+      try {
+        if (await confirmTransaction(lucid, txHash)) {
+          const confirmed: TxLifecycleState = { ...pending, status: "confirmed" };
+          setTxState(confirmed);
+          writeStoredTx("vault", address, confirmed);
+        }
+      } catch { /* Pending banner remains visible with Cardanoscan + Check confirmation. */ }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Fractionalization failed.");
     } finally {
@@ -279,5 +334,19 @@ export default function FractionalizeForm({ initialMode = "split", initialAssetU
   const assetHint = mode !== "split" ? "Assets are read from active vaults." : "Assets are read from the connected wallet.";
   const selectedDisplayName = selectedAsset ? assetDisplayName(selectedAsset.unit, selectedAsset.name, assetNames) : "";
   const tokenToReceive = selectedAsset ? selectedDisplayName + " fractions" : "";
-  return <section className="work-card form-card"><div className="section-heading"><div><span className="section-kicker">01 / Position setup</span><h2>{mode === "split" ? "Create fractional ownership" : "Combine your fractional units"}</h2></div><span className="step-badge">1 of 2</span></div><div className="segmented-control"><button type="button" className={mode === "split" ? "selected" : ""} onClick={() => changeMode("split")}>Fractionalize</button><button type="button" className={mode === "combine" ? "selected" : ""} onClick={() => changeMode("combine")}>Combine</button></div><div className="field-grid"><Field label="Select RWA asset" placeholder={assetPlaceholder} hint={assetHint} select options={assetOptions} value={selectedUnit} onChange={(value) => { setSelectedUnit(value); setFractionCount(mode === "combine" ? assets.find((asset) => asset.unit === value)?.requiredFractions ?? "" : ""); setMessage(null); setError(null); }} disabled={!address || assetStatus === "loading" || assets.length === 0} /><Field label={mode === "split" ? "Number of fractions" : "Full fraction supply"} placeholder={mode === "split" ? "e.g. 1,000" : selectedAsset?.requiredFractions || "Full supply"} value={fractionCount} onChange={(value) => { setFractionCount(value); setMessage(null); setError(null); }} hint={mode === "combine" ? "The entire original supply must be in this wallet to combine." : undefined} readOnly={mode === "combine"} /><Field label="Token you receive" placeholder="Created automatically" value={mode === "split" ? tokenToReceive : "Original RWA token"} hint={"A fungible token represents fractional ownership."} readOnly /></div>{selectedAsset && <div className="asset-selection-note"><span>Selected asset</span><strong>{selectedDisplayName}</strong><code>{selectedAsset.unit}</code></div>}{error && <p className="form-message error-message" role="alert">{error}</p>}{message && <p className="form-message success-message" role="status">{message}</p>}<div className="calculation-card"><span>{mode === "split" ? "Fractionalization preview" : "Combination preview"}</span><strong>{selectedAsset ? selectedDisplayName + " → " + fractionCount + " ownership units" : "Select an asset and enter a fraction amount"}</strong><p>{mode === "split" ? "Redeeming the NFT requires every fraction. Losing even one fraction can lock the NFT permanently. No administrator can recover it." : "The full fraction supply will be burned and the original NFT will be returned to this wallet."}</p></div><div className="form-footer"><p><span className="status-dot" /> {submitting ? "Awaiting wallet signature…" : "Ready for review and signing."}</p><button type="button" className="primary-button" onClick={() => void reviewFractions()} disabled={submitting}>{submitting ? "Building transaction…" : mode === "split" ? "Review & fractionalize" : "Review & combine"} <Arrow /></button></div></section>;
+  const validFractionCount = /^[1-9]\d*$/.test(fractionCount);
+  const pendingTx = txState?.status === "pending";
+  const isReady = Boolean(address && selectedAsset && validFractionCount && !pendingTx);
+  const footerStatus = submitting
+    ? "Awaiting wallet signature…"
+    : pendingTx
+      ? "Transaction awaiting on-chain confirmation."
+      : !address
+        ? "Connect your wallet to continue."
+        : !selectedAsset
+          ? (mode === "split" ? "Select an asset from your wallet." : "Select a locked vault asset.")
+          : !validFractionCount
+            ? "Enter a whole number of fractions."
+            : "Ready for review and signing.";
+  return <section className="work-card form-card"><div className="section-heading"><div><span className="section-kicker">01 / Position setup</span><h2>{mode === "split" ? "Create fractional ownership" : "Combine your fractional units"}</h2></div><span className="step-badge">1 of 2</span></div><div className="segmented-control"><button type="button" className={mode === "split" ? "selected" : ""} onClick={() => changeMode("split")}>Fractionalize</button><button type="button" className={mode === "combine" ? "selected" : ""} onClick={() => changeMode("combine")}>Combine</button></div><div className="field-grid"><Field label="Select RWA asset" placeholder={assetPlaceholder} hint={assetHint} select options={assetOptions} value={selectedUnit} onChange={(value) => { setSelectedUnit(value); setFractionCount(mode === "combine" ? assets.find((asset) => asset.unit === value)?.requiredFractions ?? "" : ""); setError(null); }} disabled={!address || assetStatus === "loading" || assets.length === 0} /><Field label={mode === "split" ? "Number of fractions" : "Full fraction supply"} placeholder={mode === "split" ? "e.g. 1,000" : selectedAsset?.requiredFractions || "Full supply"} value={fractionCount} onChange={(value) => { setFractionCount(value); setError(null); }} hint={mode === "combine" ? "The entire original supply must be in this wallet to combine." : undefined} readOnly={mode === "combine"} /><Field label="Token you receive" placeholder="Created automatically" value={mode === "split" ? tokenToReceive : "Original RWA token"} hint={mode === "split" ? "A fungible token represents fractional ownership." : "The original non-fungible RWA token unlocked from the vault."} readOnly /></div>{selectedAsset && <div className="asset-selection-note"><span>Selected asset</span><strong>{selectedDisplayName}</strong><code>{selectedAsset.unit}</code></div>}{error && <p className="form-message error-message" role="alert">{error}</p>}<TxLifecycleBanner state={txState} checking={checkingTx} onCheck={() => void checkVaultConfirmation()} onDismiss={() => setTxState(null)} /><div className="calculation-card"><span>{mode === "split" ? "Fractionalization preview" : "Combination preview"}</span><strong>{selectedAsset ? (mode === "split" ? selectedDisplayName + " → " + fractionCount + " ownership units" : "Burn " + fractionCount + " fractions → " + selectedDisplayName) : (mode === "split" ? "Select an asset and enter a fraction amount" : "Select a locked vault asset to redeem")}</strong><p>{mode === "split" ? "The original NFT is locked in the vault validator and the full fraction supply is minted to your wallet." : "The full fraction supply will be burned and the original NFT will be returned to this wallet."}</p></div>{mode === "split" && <div className="risk-callout" role="note"><strong>Irreversible full-burn vault lock-in</strong><p>Redeeming the NFT requires burning 100% of the fraction supply in one transaction. Losing even one fraction can lock the NFT permanently. No administrator can recover it.</p></div>}<div className="form-footer"><p><span className={isReady && !submitting ? "status-dot" : "status-dot status-dot-idle"} /> {footerStatus}</p><button type="button" className="primary-button" onClick={() => void reviewFractions()} disabled={submitting || !isReady}>{submitting ? "Building transaction…" : pendingTx ? "Awaiting confirmation" : mode === "split" ? "Review & fractionalize" : "Review & combine"} <Arrow /></button></div></section>;
 }

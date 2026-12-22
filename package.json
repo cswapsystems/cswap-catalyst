@@ -19,8 +19,12 @@
     "test:offchain": "npm --prefix infra/offchain test",
     "test:navigation": "node --experimental-strip-types --test tests/navigation.test.mjs",
     "test:browser": "playwright test",
+    "wallets:mainnet:check": "node scripts/check-mainnet-wallets.mjs",
     "dex:preprod": "node scripts/dex-preprod.mjs",
+    "dex:mainnet": "node scripts/dex-mainnet.mjs",
+    "dex:mainnet:plan": "node scripts/dex-mainnet.mjs plan",
     "marketplace:preprod": "node --experimental-strip-types scripts/marketplace-preprod.mjs",
+    "marketplace:mainnet": "node --experimental-strip-types scripts/marketplace-mainnet.mjs",
     "marketplace:mainnet:plan": "node --experimental-strip-types scripts/plan-mainnet-marketplace.mjs",
     "e2e:marketplace:preprod": "node --experimental-strip-types scripts/marketplace-e2e-preprod.mjs",
     "e2e:dex:preprod": "node --experimental-strip-types scripts/dex-e2e-preprod.mjs"
@@ -28,7 +32,7 @@
   "dependencies": {
     "@anastasia-labs/cardano-multiplatform-lib-nodejs": "6.2.0-1",
     "@aws-sdk/client-dynamodb": "^3.1185.0",
-    "@aws-sdk/client-s3": "^3.1192.0",
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@aws-sdk/lib-dynamodb": "^3.1185.0",
     "@lucid-evolution/lucid": "^0.6.2",
     "@lucid-evolution/sign_data": "0.1.31",

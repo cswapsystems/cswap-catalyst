@@ -6,9 +6,26 @@ import { networkProviderUrl } from "../src/lib/blockfrost-endpoint.mjs";
 process.env.NEXT_PUBLIC_CARDANO_NETWORK = "mainnet";
 const network = await import("../src/lib/cardano-network.ts");
 
-test("Mainnet never inherits Preprod deployments or an implicit provider", async () => {
+test("Mainnet loads verified Mainnet manifests and never inherits Preprod or an implicit provider", async () => {
   assert.throws(() => network.cardanoNetwork("preview"));
-  await assert.rejects(import("../src/lib/deployments.ts"), /No reviewed deployment manifests for mainnet/);
+  const { marketDeployment, dexDeployment } = await import("../src/lib/deployments.ts");
+  assert.equal(marketDeployment.network, "mainnet");
+  assert.equal(dexDeployment.network, "mainnet");
+  assert.equal(marketDeployment.schemaVersion, 14);
+  assert.equal(marketDeployment.referenceScripts.length, 4);
+  assert.notEqual(marketDeployment.team, marketDeployment.batcher);
+  for (const address of [
+    marketDeployment.orderbookAddress,
+    marketDeployment.pool.address,
+    marketDeployment.registry.address,
+    marketDeployment.referenceCustody.address,
+    dexDeployment.factoryAddress,
+    dexDeployment.ammAddress,
+    dexDeployment.bootstrapOfferAddress,
+  ]) {
+    assert.ok(address.startsWith("addr1"), `Expected Mainnet address, got ${address}`);
+    assert.ok(!address.startsWith("addr_test1"));
+  }
   const url = "https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0";
   assert.equal(networkProviderUrl(url + "/", "mainnet"), url);
   assert.throws(() => networkProviderUrl(undefined, "mainnet"));

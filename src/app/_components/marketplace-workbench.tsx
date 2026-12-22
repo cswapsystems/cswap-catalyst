@@ -2,8 +2,10 @@
 import { lucidNetwork } from "@/lib/cardano-network";
 import { assetMediaUrl } from "@/lib/asset-uri";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { createBrowserChainProvider } from "@/lib/browser-chain-provider";
+import MarketCatalog from "./market-catalog";
 import Link from "next/link";
 import { useWallet } from "./wallet-context";
 import { marketplaceOrderbookAddress } from "@/lib/protocol/marketplace-deployment";
@@ -20,7 +22,7 @@ type ListingLayout = "card" | "list";
 type AssetClass = { policyId: string; assetName: string };
 type Constr = { index: number; fields: unknown[] };
 type FractionInfo = { fraction: AssetClass; original: AssetClass; totalFractions: bigint };
-type Listing = { id: string; utxo: import("@lucid-evolution/lucid").UTxO; seller: string; sellerKey: string; managed: boolean; decoded: MarketListing; settlement: "direct" | "instant" | "pool"; poolToken?: AssetClass; inventoryToken?: AssetClass; fraction?: FractionInfo; rwa: AssetClass; quantity: bigint; priceAsset: AssetClass; price: bigint; lockedLovelace: bigint };
+export type Listing = { id: string; utxo: import("@lucid-evolution/lucid").UTxO; seller: string; sellerKey: string; managed: boolean; decoded: MarketListing; settlement: "direct" | "instant" | "pool"; poolToken?: AssetClass; inventoryToken?: AssetClass; fraction?: FractionInfo; rwa: AssetClass; quantity: bigint; priceAsset: AssetClass; price: bigint; lockedLovelace: bigint };
 
 
 function isConstr(value: unknown): value is Constr {
@@ -59,10 +61,11 @@ async function loadFractionIndex(lucid: import("@lucid-evolution/lucid").LucidEv
     if (!utxo.datum) continue;
     try {
       const root = getConstr(tools.Data.from(utxo.datum), "vault");
-      if (root.index !== 0 || root.fields.length !== 8 || typeof root.fields[2] !== "string" || typeof root.fields[3] !== "string" || typeof root.fields[4] !== "string" || typeof root.fields[5] !== "string" || typeof root.fields[6] !== "bigint") continue;
-      const original = { policyId: root.fields[2], assetName: root.fields[3] };
-      const fraction = { policyId: root.fields[4], assetName: root.fields[5] };
-      index.set(unit(fraction), { fraction, original, totalFractions: root.fields[6] });
+      if (root.index !== 0 || root.fields.length !== 7 || typeof root.fields[1] !== "string" || typeof root.fields[2] !== "string" || typeof root.fields[3] !== "string" || typeof root.fields[4] !== "string" || typeof root.fields[5] !== "bigint") continue;
+      const original = { policyId: root.fields[1], assetName: root.fields[2] };
+      const fraction = { policyId: root.fields[3], assetName: root.fields[4] };
+      if (utxo.assets[unit(original)] !== BigInt(1)) continue;
+      index.set(unit(fraction), { fraction, original, totalFractions: root.fields[5] });
     } catch {
       // Ignore unrelated or legacy vault outputs.
     }
@@ -94,23 +97,29 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
   useEffect(() => { setPurchasedListingIds(new Set()); setConfirmedListingIds(new Set()); setBuyingListingId(null); }, [address]);
 
 
+  const request = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++request.current;
     setMessage(null);
-    if (!lucid || !orderbookAddress) { setListings([]); setLoaded(true); return; }
+    if ((ownerOnly && !lucid) || !orderbookAddress) { setListings([]); setLoaded(true); setLoading(false); return; }
     setLoading(true);
     try {
       const tools = await import("@lucid-evolution/lucid");
       await reviewedOrderbook(tools);
-      let fractions = new Map<string, FractionInfo>();
-      try { fractions = await loadFractionIndex(lucid); } catch { /* Fraction metadata is optional for generic listings. */ }
+      const reader = lucid ?? await tools.Lucid(createBrowserChainProvider(tools), lucidNetwork, { presetProtocolParameters: tools.PROTOCOL_PARAMETERS_DEFAULT });
+      const [orderbookUtxos, fractions] = await Promise.all([
+        reader.utxosAt(orderbookAddress),
+        loadFractionIndex(reader).catch(() => new Map<string, FractionInfo>()),
+      ]);
+      if (id !== request.current) return;
       const found: Listing[] = [];
-      const orderbookUtxos = await lucid.utxosAt(orderbookAddress);
       for (const utxo of orderbookUtxos) {
         if (!utxo.datum) continue;
         try {
           const listing = decodeListing(utxo, tools);
           const details = address ? tools.getAddressDetails(address) : undefined;
-          const managed = details?.paymentCredential?.type === "Key" && details.paymentCredential.hash === listing.sellerKey;
+          const managed = listing.settlement !== "pool" && details?.paymentCredential?.type === "Key" && details.paymentCredential.hash === listing.sellerKey;
+          if (!ownerOnly && listing.settlement === "instant") continue;
           found.push({ ...listing, managed, fraction: fractions.get(unit(listing.rwa)) });
         } catch { /* skip unrelated script UTxOs */ }
       }
@@ -119,11 +128,17 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
       setConfirmedListingIds((current) => new Set([...current].filter((id) => found.some((listing) => listing.id === id))));
       setLoaded(true);
     } catch (cause) {
+      if (id !== request.current) return;
+      setListings([]);
       setMessage({ kind: "error", text: cause instanceof Error ? cause.message : "Unable to read orderbook listings." });
-    } finally { setLoading(false); }
+    } finally { if (id === request.current) setLoading(false); }
   }, [address, lucid, orderbookAddress, ownerOnly]);
 
-  useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer); }, [refresh]);
+  useEffect(() => {
+    const generation = request;
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    return () => { window.clearTimeout(timer); generation.current++; };
+  }, [refresh]);
   useEffect(() => {
     let cancelled = false;
     const units = [...new Set(listings.map((listing) => unit(listing.rwa)))];
@@ -131,8 +146,8 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
     const quoteUnits = [...new Set(listings.flatMap((listing) => listing.priceAsset.policyId ? [unit(listing.priceAsset)] : []))];
     if (units.length === 0) { setThumbnails({}); return; }
     setAssetNames((current) => ({ ...current, ...Object.fromEntries([...units, ...originalUnits, ...quoteUnits].map((assetUnit) => [assetUnit, cachedAssetName(assetUnit)]).filter(([, name]) => Boolean(name))) }));
-    void loadAssetNames([...originalUnits, ...quoteUnits]).then((names) => { if (!cancelled) setAssetNames((current) => ({ ...current, ...names })); });
-    void Promise.all(units.map(async (assetUnit) => {
+    void loadAssetNames(quoteUnits).then((names) => { if (!cancelled) setAssetNames((current) => ({ ...current, ...names })); });
+    void Promise.all([...new Set([...units, ...originalUnits])].map(async (assetUnit) => {
       try {
         const response = await fetch("/api/blockfrost/assets/" + encodeURIComponent(assetUnit), { cache: "force-cache" });
         if (!response.ok) return null;
@@ -150,7 +165,6 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
     return () => { cancelled = true; };
   }, [listings]);
   const p2pListings = useMemo(() => listings.filter((listing) => listing.settlement === "direct"), [listings]);
-  const poolListings = useMemo(() => listings.filter((listing) => listing.settlement === "pool"), [listings]);
 
   const transaction = useMarketTransaction(refresh, "marketplace listing or purchase", (confirmed) => {
     if (confirmed.operation === "instant sell cancellation") {
@@ -200,11 +214,30 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
     catch (error) { setMessage({ kind: "error", text: error instanceof Error ? error.message : "Invalid price." }); }
   }
 
-  const renderListing = (listing: Listing) => {
+  function purchaseState(listing: Listing) {
     const owned = listing.managed;
     const purchaseConfirmed = confirmedListingIds.has(listing.id);
     const purchaseSubmitted = !purchaseConfirmed && (purchasedListingIds.has(listing.id) || (transaction.pendingOperation === "marketplace purchase" && transaction.pendingListingId === listing.id));
     const buying = buyingListingId === listing.id && !purchaseSubmitted && !purchaseConfirmed;
+    return { owned, purchaseConfirmed, purchaseSubmitted, buying };
+  }
+  function renderActions(listing: Listing) {
+    const { owned, purchaseConfirmed, purchaseSubmitted, buying } = purchaseState(listing);
+    const blocked = loading || transaction.busy || Boolean(transaction.hash);
+    if (purchaseConfirmed || purchaseSubmitted || buying) {
+      return <button type="button" className="primary" disabled>{purchaseConfirmed ? "Purchased" : purchaseSubmitted ? "Purchase submitted" : "Buying..."}</button>;
+    }
+    if (owned) return <>
+      <button type="button" className="primary" disabled>Your listing</button>
+      <button type="button" onClick={() => beginEdit(listing)} disabled={blocked}>Edit</button>
+      <button type="button" onClick={() => void cancelListing(listing)} disabled={blocked}>Cancel</button>
+    </>;
+    if (listing.settlement === "instant") return null;
+    if (!lucid || !address) return <button type="button" className="primary" onClick={() => void connect()} disabled={loading || status === "connecting"}>Connect to buy</button>;
+    return <button type="button" className="primary" onClick={() => void buyListing(listing)} disabled={blocked}>Buy</button>;
+  }
+  const renderListing = (listing: Listing) => {
+    const { purchaseConfirmed, purchaseSubmitted, buying } = purchaseState(listing);
     const tokenName = assetDisplayName(unit(listing.rwa), assetNameText(listing.rwa.assetName), assetNames, listing.fraction ? unit(listing.fraction.original) : undefined);
     const originalName = listing.fraction ? assetDisplayName(unit(listing.fraction.original), assetNameText(listing.fraction.original.assetName), assetNames) : "";
     return <article className={"marketplace-listing " + (listingLayout === "card" ? "marketplace-trading-card " : "") + (purchaseConfirmed ? "marketplace-purchased" : buying || purchaseSubmitted ? "marketplace-buying" : "")} key={listing.id} aria-busy={buying || purchaseSubmitted}>
@@ -224,7 +257,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
         <strong className="marketplace-listing-value">{listing.priceAsset.policyId ? listing.price.toString() : formatAda(listing.price)} <small>{listing.priceAsset.policyId ? assetDisplayName(unit(listing.priceAsset), assetNameText(listing.priceAsset.assetName), assetNames) : "ADA"}</small></strong>
       </div>
       <div className="marketplace-actions">
-        {purchaseConfirmed || purchaseSubmitted || buying ? <button type="button" className="primary" disabled>{purchaseConfirmed ? "Purchased" : purchaseSubmitted ? "Purchase submitted" : "Buying…"}</button> : owned ? <><button type="button" className="primary" disabled title="This wallet created the listing">Your listing</button>{listing.settlement !== "pool" && <><button type="button" onClick={() => beginEdit(listing)} disabled={loading || transaction.busy || Boolean(transaction.hash)}>Edit</button><button type="button" onClick={() => void cancelListing(listing)} disabled={loading || transaction.busy || Boolean(transaction.hash)}>Cancel</button></>}</> : listing.settlement === "instant" ? <span className="marketplace-badge">Awaiting batcher · not publicly purchasable</span> : !lucid || !address ? <button type="button" className="primary" onClick={() => void connect()} disabled={loading || transaction.busy || Boolean(transaction.hash)}>Connect wallet to buy</button> : <button type="button" className="primary" onClick={() => void buyListing(listing)} disabled={loading || transaction.busy || Boolean(transaction.hash)}>Buy</button>}
+        {renderActions(listing)}
       </div>
     </article>;
   };
@@ -240,25 +273,28 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
     </section>;
   };
   return <div className="marketplace-workbench">
+    {!ownerOnly ? <MarketCatalog listings={listings} thumbnails={thumbnails} names={assetNames}
+      loading={loading || (!loaded && !message)} error={!orderbookAddress ? "Marketplace deployment is not configured." : message?.kind === "error" ? message.text : ""}
+      refresh={refresh} renderActions={renderActions} purchaseState={purchaseState} /> : (
     <section className="marketplace-card">
-      <div className="section-heading"><div><span className="section-kicker">{ownerOnly ? "Your marketplace activity" : "Orderbook / shared settlement"}</span><h2>{ownerOnly ? "Manage your listings" : "Trade RWA tokens"}</h2></div><span className="step-badge">{orderbookAddress ? "Contract configured" : "Address needed"}</span></div>
-      <p className="marketplace-intro">{ownerOnly ? "Update listing prices, cancel open listings and track requests awaiting operator settlement." : "Browse direct P2P listings and pool-owned inventory in one orderbook. For newly issued assets, the issuer’s off-chain register is the legal ownership record; check the asset documents and issuer terms before trading."}</p>
+      <div className="section-heading"><div><span className="section-kicker">Your marketplace activity</span><h2>Manage your listings</h2></div><span className="step-badge">{orderbookAddress ? "Contract configured" : "Address needed"}</span></div>
+      <p className="marketplace-intro">{"Update listing prices, cancel open listings and track requests awaiting operator settlement."}</p>
       <div className="marketplace-toolbar">
-        <span className="wallet-assets-note">{ownerOnly ? "Only listings and requests owned by the connected wallet appear here." : "Buy listed assets here."}</span>
+        <span className="wallet-assets-note">Only listings and requests owned by the connected wallet appear here.</span>
         <div className="marketplace-toolbar-actions">{!lucid && <button className="primary-button" type="button" onClick={() => void connect()} disabled={status === "connecting"}>{status === "connecting" ? "Connecting…" : "Connect wallet"}</button>}<button className="marketplace-refresh" type="button" onClick={() => void refresh()} disabled={!lucid || loading} title={!lucid ? "Connect a wallet to refresh the orderbook" : undefined}>{loading ? "Loading…" : "Refresh"}</button></div>
       </div>
       {message && <p className={message.kind === "error" ? "marketplace-message marketplace-error" : "marketplace-message marketplace-success"} role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>}
-      <div className="marketplace-market-summary"><div><span>{ownerOnly ? "Your direct listings" : "Direct listings"}</span><strong>{lucid && loaded && !loading && message?.kind !== "error" ? p2pListings.length : "—"}</strong></div>{!ownerOnly && <div><span>Pool inventory</span><strong>{lucid && loaded && !loading && message?.kind !== "error" ? poolListings.length : "—"}</strong></div>}{ownerOnly && <div><span>Your Instant Sell requests</span><strong>{lucid && loaded && !loading && message?.kind !== "error" ? pendingListings.length : "—"}</strong></div>}</div>
+      <div className="marketplace-market-summary"><div><span>Your direct listings</span><strong>{lucid && loaded && !loading && message?.kind !== "error" ? p2pListings.length : "—"}</strong></div><div><span>Your Instant Sell requests</span><strong>{lucid && loaded && !loading && message?.kind !== "error" ? pendingListings.length : "—"}</strong></div></div>
     </section>
+    )}
     {marketplaceToast && <div className="marketplace-toast" role="status"><strong>{marketplaceToast.title}</strong><span>{marketplaceToast.text}</span><button type="button" onClick={() => setMarketplaceToast(null)} aria-label="Dismiss Marketplace notification">×</button></div>}
     {editing && <div className="marketplace-edit-backdrop" role="presentation" onMouseDown={() => !loading && setEditing(null)}><section className="marketplace-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="marketplace-edit-title" onMouseDown={(event) => event.stopPropagation()}><div className="listing-dialog-heading"><div><span className="section-kicker">Marketplace listing</span><h2 id="marketplace-edit-title">Edit price</h2></div><button type="button" className="listing-dialog-close" onClick={() => setEditing(null)} disabled={loading || transaction.busy || Boolean(transaction.hash)} aria-label="Close edit dialog">×</button></div><p>Update the price for {assetDisplayName(unit(editing.rwa), assetNameText(editing.rwa.assetName), assetNames, editing.fraction ? unit(editing.fraction.original) : undefined)}. The listed quantity remains {editing.quantity.toString()}.</p><label className="field"><span className="field-label">Price in base units</span><input autoFocus inputMode="numeric" pattern="[0-9]+" min="1" value={editPrice} onChange={(event) => setEditPrice(event.target.value)} /></label><div className="marketplace-edit-dialog-actions"><button type="button" onClick={() => setEditing(null)} disabled={loading || transaction.busy || Boolean(transaction.hash)}>Cancel</button><button type="button" className="primary-button" onClick={() => void updateListing(editing)} disabled={loading || transaction.busy || Boolean(transaction.hash)}>{loading ? "Awaiting wallet…" : "Save price"}</button></div></section></div>}
     <MarketTransactionStatus {...transaction} />
     {ownerOnly && <LegacyRequestRecovery />}
-    <section className="marketplace-listings">
+    {ownerOnly && <section className="marketplace-listings">
       {pendingListings.length > 0 && renderSection("Pending Instant Sell", "Seller-owned escrow", pendingListings, "No pending Instant Sell listings.")}
-      {renderSection(ownerOnly ? "Your direct listings" : "Listed tokens", "P2P orderbook", p2pListings, ownerOnly ? "You have no open direct listings. Select an asset in Portfolio to create one." : "No direct user listings are currently open.")}
-      {!ownerOnly && renderSection("Available tokens", "Shared pool inventory", poolListings, "No pool-owned inventory is currently available.")}
-    </section>
+      {renderSection("Your direct listings", "P2P orderbook", p2pListings, "You have no open direct listings. Select an asset in Portfolio to create one.")}
+    </section>}
   </div>;
 
 }

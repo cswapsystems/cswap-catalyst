@@ -18,8 +18,12 @@
 /test-results/
 /playwright-report/
 /dex-deployment.preprod.pending.json
+/dex-deployment.mainnet.pending.json*
+/dex-deployment.mainnet.json.tmp
 /marketplace-deployment.preprod.pending.json*
 /marketplace-deployment.preprod.json.tmp
+/marketplace-deployment.mainnet.pending.json*
+/marketplace-deployment.mainnet.json.tmp
 
 # next.js
 /.next/

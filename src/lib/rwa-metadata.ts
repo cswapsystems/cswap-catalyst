@@ -1,3 +1,5 @@
+import { isIpfsUri } from "./asset-upload.ts";
+
 export const RWA_MANIFEST_SCHEMA = "cswap.rwa-manifest/v2" as const;
 
 export type RwaCategory = "real-estate" | "collectible";
@@ -48,7 +50,7 @@ export function isRwaManifestDocument(value: unknown): boolean {
   if (!hasStrings(value.valuation, ["amount", "currency", "asOf"]) || !/^\d+(\.\d+)?$/.test(String(value.valuation.amount)) || !/^[A-Z]{3}$/.test(String(value.valuation.currency)) || !isStrictDate(String(value.valuation.asOf))) return false;
   if (!isObject(value.documents) || !hasStrings(value.documents.image, ["uri", "mediaType", "sha256"]) || !hasStrings(value.documents.authenticityProof, ["uri", "mediaType", "sha256"])) return false;
   for (const document of [value.documents.image, value.documents.authenticityProof]) {
-    if (!/^[0-9a-f]{64}$/.test(String(document.sha256)) || !isPublicHttpsUri(String(document.uri))) return false;
+    if (!/^[0-9a-f]{64}$/.test(String(document.sha256)) || !isPublicDocumentUri(String(document.uri))) return false;
   }
   if (value.documents.image.mediaType !== "image/png" && value.documents.image.mediaType !== "image/jpeg" && value.documents.image.mediaType !== "image/webp") return false;
   if (value.documents.authenticityProof.mediaType !== "application/pdf") return false;
@@ -62,7 +64,8 @@ export function isRwaManifestDocument(value: unknown): boolean {
     && Number.isInteger(value.collectible.productionYear) && Number(value.collectible.productionYear) >= 1000;
 }
 
-function isPublicHttpsUri(value: string): boolean {
+function isPublicDocumentUri(value: string): boolean {
+  if (isIpfsUri(value)) return true;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password && !url.search && !url.hash;
@@ -269,7 +272,7 @@ export function buildRwaManifestPreview(input: RwaMetadataInput) {
     publicDataConfirmed: true,
   };
   return assembleRwaManifest(previewInput, {
-    image: { uri: "https://assets.example.com/assets/image/<sha256>.jpg", mediaType: "image/jpeg", sha256: "<sha256>" },
-    authenticityProof: { uri: "https://assets.example.com/assets/proof/<sha256>.pdf", mediaType: "application/pdf", sha256: "<sha256>" },
+    image: { uri: "ipfs://<image-cid-from-sha256>", mediaType: "image/jpeg", sha256: "<sha256>" },
+    authenticityProof: { uri: "ipfs://<proof-cid-from-sha256>", mediaType: "application/pdf", sha256: "<sha256>" },
   }, "2026-01-01T00:00:00.000Z");
 }

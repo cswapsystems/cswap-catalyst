@@ -132,6 +132,7 @@ The current request-enabled registry was reused unchanged in the latest deployme
 ## Operational controls
 
 - Use separate keys for registry admin, batcher, LP provider, factory admin, and recovery authority.
+- Use distinct administrator and batcher keys. The administrator sets quotes and reprices inventory. The batcher executes Instant Sell acquisitions within those terms. The fresh Preprod deployment uses this split. The live legacy site retains its existing contracts. See [governance](MAINNET_GOVERNANCE.md).
 - Re-read mutable UTxOs immediately before signing; a pool or factory transaction built from a stale input must be rebuilt.
 - Archive the submitted transaction hash, input references, expected datum transition, signer role, and source/approval for every operator price change.
 - Do not place signing secrets in client-side configuration or browser storage.

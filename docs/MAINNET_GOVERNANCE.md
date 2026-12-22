@@ -27,13 +27,15 @@ delay, omit or reorder eligible fills. Users should understand both dependencies
 
 ## Public metadata and the legal register
 
-New original RWA NFTs use CIP-25 metadata with an HTTPS `rwaManifest` pointer and
-`rwaManifestSha256` commitment. The `cswap.rwa-manifest/v2` document declares
-the issuer's off-chain register as the legal ownership record and the token as
-a public reference. Public image, redacted proof and manifest files are stored
-by digest in S3 and served through CloudFront. Preprod has this storage and an
-upload rate limit; Mainnet storage and its exact allowed public origin are not
-yet configured. See [metadata architecture](ASSET_METADATA_STORAGE.md).
+New original RWA NFTs use CIP-25 metadata with an `ipfs://<cidv1>` `rwaManifest`
+pointer and `rwaManifestSha256` commitment. The `cswap.rwa-manifest/v2` document
+declares the issuer's off-chain register as the legal ownership record and the
+token as a public reference. Public image, redacted proof and manifest files are
+stored by content-addressed CIDv1 filename on the Next.js server (`ASSET_FILES_DIR`,
+default `.data/asset-files`) and served through `/api/ipfs/gateway/<cid>`.
+Before launching on Mainnet, set `ASSET_FILES_ALLOWED_ORIGIN` to the exact
+public Mainnet origin and ensure `ASSET_FILES_DIR` points to persistent storage
+(not an ephemeral serverless `/tmp` directory). See [metadata architecture](ASSET_METADATA_STORAGE.md).
 
 The current mint form accepts any connected payment-key wallet. Its CIP-8 upload
 signature proves control of that key and file digest; it does not authenticate
@@ -60,19 +62,47 @@ browser build and Amplify. Record only public addresses and payment key hashes
 in deployment records. Verify the admin and batcher hashes differ before
 initialization. Confirm the configured roles from live on-chain state.
 
-## Read-only Marketplace deployment plan
+## Mainnet deployment planning, execution and verification
 
-The `marketplace:mainnet:plan` command derives the first Mainnet registry,
-shared-pool identity, policy IDs and four reference-script deposits without a
-signing key. It requires the three public addresses in ignored
-`.data/mainnet-wallets.json` and a confirmed Admin ADA-only output of at least
-30 ADA. Put the Mainnet Demeter URL and matching server-side API key in ignored
-`.env.mainnet.local`, then run
-`npm run marketplace:mainnet:plan -- <tx-hash>#<output-index>`.
-The command checks Mainnet genesis, confirms that the output is unspent at the
-Admin address, and uses live protocol parameters for reference deposits. The
-reported minimum excludes fees, collateral, operating balances and initial
-liquidity. Review those costs and the derived identities before any signing.
+All Mainnet scripts require the three public Base payment-key addresses in
+ignored `.data/mainnet-wallets.json` (`admin`, `batcher`, `treasury`, verified
+distinct by `npm run wallets:mainnet:check`) and the Mainnet Blockfrost URL +
+API key in ignored `.env.mainnet.local`. Every command verifies Mainnet genesis
+(`network_magic === 764824073`) before reading or building transactions.
+
+1. **Read-only plans (no signing key required):**
+   - Marketplace: `npm run marketplace:mainnet:plan -- <admin-tx-hash>#<output-index>`
+     (or `npm run marketplace:mainnet -- plan <tx-hash>#<output-index>`).
+     Requires a confirmed, ADA-only Admin UTxO with at least 30 ADA. Derives
+     the registry, shared-pool identity, policy IDs and live four reference-script
+     min-UTxO deposits.
+   - DEX: `npm run dex:mainnet:plan -- <admin-tx-hash>#<output-index>`.
+     Requires a confirmed, ADA-only Admin UTxO with at least 20 ADA. Derives
+     the factory NFT, factory address, bootstrap-offer address, AMM address, LP
+     policy ID and pool policy ID.
+2. **Journaled Mainnet deployment (explicit `--confirm-mainnet` required):**
+   - Temporarily provide `CARDANO_WALLET_SEED` for the reviewed Admin wallet in
+     ignored `.env.mainnet.local` (the scripts verify the derived address equals
+     `wallets.admin` before building any transaction).
+   - Marketplace: `npm run marketplace:mainnet -- deploy <tx-hash>#<output-index> --confirm-mainnet`
+     writes `marketplace-deployment.mainnet.pending.json` before submitting each
+     transaction (resumable on interruption) and records `marketplace-deployment.mainnet.json`
+     only after all 5 transactions confirm and pass on-chain verification.
+   - DEX: `npm run dex:mainnet -- deploy <tx-hash>#<output-index> --confirm-mainnet`
+     writes `dex-deployment.mainnet.pending.json` before submitting, awaits
+     confirmation, verifies the live factory UTxO and datum, and records
+     `dex-deployment.mainnet.json`. Use `npm run dex:mainnet -- confirm-deployment`
+     to recover if confirmation timed out after submission.
+   - Remove `CARDANO_WALLET_SEED` from `.env.mainnet.local` immediately after
+     deployment completes.
+3. **Read-only on-chain verification (no signing key required):**
+   - `npm run marketplace:mainnet -- status`
+   - `npm run dex:mainnet -- verify-deployment`
+4. **Unlock full Mainnet UI only after both manifests are verified:**
+   - Register `marketplace-deployment.mainnet.json` and `dex-deployment.mainnet.json`
+     in `src/lib/deployments.ts`, update `next.config.ts`, `scripts/build-mainnet.mjs`,
+     `scripts/amplify-build.mjs` and `amplify.yml`, run `npm run build:mainnet`,
+     and complete acceptance tests before publishing.
 
 ## Implementation and release checks
 
@@ -147,8 +177,19 @@ still uses that previous deployment. Both deployments share the same registry.
 
 The deployment locked 20 tADA in the reserve and 90.15575 tADA in script
 references. Fees totaled 1.85175 tADA. The new pool started with no LP shares,
-prices or inventory. The batcher needs its own test ADA for execution.
+prices or inventory.
+
 The new vault script is used on the first split. It has no global bootstrap
 transaction. Existing vaults retain their original contract. Before publishing,
 test a separate client with the new addresses and arrange access to legacy
 positions. Do not direct users with existing positions to the new validators.
+
+## Preprod funding on 18 December 2026
+
+The Team wallet [funded the batcher and pool](https://preprod.cardanoscan.io/transaction/40cd394c1ca729939fddd1e8ab28fa9e502331eada2ac5ef06fb712ec1e58eb1)
+in block 5543127. The batcher received 30 tADA and the pool received 100 tADA.
+The fee was 0.572402 tADA.
+
+The first deposit issued 120,000,000 LP units to the Team wallet. The pool
+held 120 tADA including the 20 tADA protected reserve. No prices were posted.
+The original pool still held 5,020 tADA.

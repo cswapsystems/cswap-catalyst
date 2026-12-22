@@ -80,9 +80,16 @@ test("asset links load the requested metadata and attestation", async ({ page })
   await page.goto(`/assets?asset=${asset}`);
   await expect(page.getByRole("textbox", { name: "Asset ID" })).toHaveValue(asset);
   await expect(page.getByRole("heading", { name: "Test RWA" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "← Back to Marketplace" })).toHaveAttribute("href", "/marketplace");
+  await expect(page.getByRole("link", { name: /Find on Marketplace/ })).toHaveAttribute("href", `/marketplace?q=${asset}`);
+  await expect(page.getByRole("button", { name: "Copy ID" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Proof of authenticity/ })).toHaveAttribute("href", `/api/ipfs/gateway/${proofCid}`);
   await expect(page.getByRole("link", { name: /Asset image/ })).toHaveAttribute("href", `/api/ipfs/gateway/${imageCid}`);
   await expect(page.getByRole("img", { name: "Test RWA" })).toHaveAttribute("src", `/api/ipfs/gateway/${imageCid}`);
+  await page.getByRole("button", { name: "Enlarge Test RWA image" }).click();
+  await expect(page.getByRole("dialog", { name: "Test RWA image preview" })).toBeVisible();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Test RWA image preview" })).toHaveCount(0);
   await expect.poll(() => page.evaluate((unit) => localStorage.getItem("cswap.asset-name.preprod.v1." + unit), asset)).toBe("Test RWA");
 });
 
@@ -122,10 +129,11 @@ test("disconnected Marketplace and Swap provide readable next steps", async ({ p
     return (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
   });
   await page.goto("/marketplace");
-  await expect(page.locator(".marketplace-toolbar-actions").getByRole("button", { name: "Connect wallet" })).toBeVisible();
-  await expect(page.locator(".marketplace-refresh")).toBeDisabled();
-  expect(await contrast(".marketplace-refresh")).toBeGreaterThanOrEqual(4.5);
-  expect(await contrast(".marketplace-empty")).toBeGreaterThanOrEqual(4.5);
+  await expect(page.getByRole("searchbox", { name: "Search listings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Refresh listings" })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Listings are unavailable" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeEnabled();
+  expect(await contrast('button[aria-label="Refresh listings"]')).toBeGreaterThanOrEqual(4.5);
   await page.goto("/dex");
   await expect(page.locator(".swap-submit").getByRole("button", { name: "Connect wallet" })).toBeEnabled();
   expect(await contrast(".dex-empty")).toBeGreaterThanOrEqual(4.5);
@@ -148,6 +156,11 @@ test("legacy screens redirect and placeholder footer actions are gone", async ({
   await page.goto("/marketplace");
   await expect(page.locator('footer a[href="#"]')).toHaveCount(0);
   await expect(page.locator("footer").getByRole("link", { name: "Protocol status" })).toHaveAttribute("href", "/protocol");
+  for (const path of ["/assets", "/history", "/protocol", "/asset-registry", "/vault"]) {
+    await page.goto(path);
+    await expect(page.locator('footer a[href="#"]')).toHaveCount(0);
+    await expect(page.locator("footer").getByRole("link", { name: "Protocol status" })).toHaveAttribute("href", "/protocol");
+  }
 });
 
 test("provider failures remain actionable in the header", async ({ page }) => {
@@ -329,8 +342,57 @@ test("a submitted Marketplace transaction is restored after reload", async ({ pa
 test("vault warns about lost fractions and exposes only full redemption", async ({ page }) => {
   await page.goto("/fractionalize");
   await expect(page.getByText(/Losing even one fraction can lock the NFT permanently/)).toBeVisible();
+  await expect(page.getByText("Connect your wallet to continue.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Review & fractionalize/ })).toBeDisabled();
   await expect(page.getByRole("button", { name: /recovery/i })).toHaveCount(0);
   await page.getByRole("button", { name: "Combine", exact: true }).click();
   await expect(page.getByText(/The full fraction supply will be burned/)).toBeVisible();
+  await expect(page.getByText("The original non-fungible RWA token unlocked from the vault.")).toBeVisible();
+  await expect(page.getByText("A fungible token represents fractional ownership.")).toHaveCount(0);
   await expect(page.getByLabel("Full fraction supply", { exact: false })).toHaveAttribute("readonly", "");
+});
+
+test("unconfigured wallet memory stays silent without an error banner", async ({ page }) => {
+  await page.route("**/api/wallet-memory", route => route.fulfill({ json: { configured: false, wallets: [] } }));
+  await page.goto("/marketplace");
+  await page.locator("header .wallet-connect-wrap summary").click();
+  await expect(page.locator("header").getByText("Installed Cardano wallets")).toBeVisible();
+  await expect(page.locator("header").getByText(/Wallet history is unavailable/)).toHaveCount(0);
+  await expect(page.locator("header").getByText("Recently connected on this browser")).toHaveCount(0);
+});
+
+test("mint form shows live counters and required markers, and mobile DEX sub-nav fits cleanly", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/mint");
+  await expect(page.getByText("0 / 32 bytes")).toBeVisible();
+  await expect(page.getByText("0 / 500 chars")).toBeVisible();
+  await page.getByLabel(/Token name/).fill("HVU-012");
+  await expect(page.getByText("7 / 32 bytes")).toBeVisible();
+  await page.goto("/dex/pools");
+  const nav = page.getByRole("navigation", { name: "Exchange navigation", exact: true });
+  await expect(nav.getByRole("link", { name: "Launch a pool" })).toBeVisible();
+  const fits = await nav.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+});
+
+test("inline risk callouts and pending-to-confirmed tx lifecycle banners render cleanly", async ({ page }) => {
+  await page.goto("/fractionalize");
+  await expect(page.getByText("Irreversible full-burn vault lock-in")).toBeVisible();
+  await page.goto("/dex/liquidity");
+  await expect(page.getByText("Factory pause disclosure")).toBeVisible();
+  await page.goto("/dex/launch");
+  await expect(page.getByText(/Factory pause & funded escrow disclosure/)).toBeVisible();
+  const address = await mockWallet(page);
+  const hash = "cd".repeat(32);
+  await page.route(`**/api/blockfrost/txs/${hash}`, route => route.fulfill({ json: { hash } }));
+  await page.goto("/mint");
+  await page.evaluate(({ address, hash }) => {
+    localStorage.setItem("cswap.pending-tx.preprod.v1.mint." + address, JSON.stringify({ status: "pending", operation: "Demo RWA mint", hash }));
+  }, { address, hash });
+  await page.reload();
+  await connectHeaderWallet(page);
+  await expect(page.getByText("Pending confirmation")).toBeVisible();
+  await expect(page.getByRole("link", { name: /View on Cardanoscan/ })).toHaveAttribute("href", "https://preprod.cardanoscan.io/transaction/" + hash);
+  await page.getByRole("button", { name: "Check confirmation" }).click();
+  await expect(page.getByText("Confirmed on-chain")).toBeVisible();
 });

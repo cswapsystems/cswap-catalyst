@@ -1,12 +1,12 @@
 "use client";
-import { lucidNetwork } from "@/lib/cardano-network";
+import { adaUnit, lucidNetwork } from "@/lib/cardano-network";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { assetDisplayName, cachedAssetName, loadAssetNames } from "@/lib/asset-display-name";
 import { formatAda } from "@/lib/ada";
-import { createBrowserChainProvider } from "@/lib/browser-chain-provider";
-import { assetUnit, decodePool, displayName, format, formatPoolSpotPrice, isAuthenticatedPool, loadDex, type AssetClass, type Pool } from "@/lib/protocol/dex-client";
+import { readPublicDex } from "@/lib/protocol/public-dex";
+import { assetUnit, displayName, format, formatPoolSpotPrice, type AssetClass, type Pool } from "@/lib/protocol/dex-client";
 
 function shortUnit(unit: string) { return unit.length > 24 ? `${unit.slice(0, 14)}…${unit.slice(-8)}` : unit; }
 
@@ -17,7 +17,7 @@ export default function DexPoolsDirectory() {
   const [error, setError] = useState("");
 
   const label = useCallback((asset: AssetClass) => {
-    if (!asset.policyId) return "ADA";
+    if (!asset.policyId) return adaUnit;
     const unit = assetUnit(asset);
     return assetDisplayName(unit, displayName(asset), assetNames);
   }, [assetNames]);
@@ -26,19 +26,7 @@ export default function DexPoolsDirectory() {
     setLoading(true);
     setError("");
     try {
-      const tools = await import("@lucid-evolution/lucid");
-      const [{ deployment }, lucid] = await Promise.all([
-        loadDex(tools),
-        tools.Lucid(createBrowserChainProvider(tools), lucidNetwork, { presetProtocolParameters: tools.PROTOCOL_PARAMETERS_DEFAULT }),
-      ]);
-      const discovered: Pool[] = [];
-      for (const utxo of await lucid.utxosAt(deployment.ammAddress)) {
-        try {
-          const pool = decodePool(tools, utxo);
-          if (isAuthenticatedPool(pool, deployment)) discovered.push(pool);
-        } catch { /* Ignore unrelated or malformed outputs at the DEX address. */ }
-      }
-      setPools(discovered.sort((left, right) => left.id.localeCompare(right.id)));
+      setPools((await readPublicDex()).pools);
     } catch (cause) {
       setPools([]);
       setError(cause instanceof Error ? cause.message : "Unable to load active pools.");
@@ -73,10 +61,10 @@ export default function DexPoolsDirectory() {
     {rows.length > 0 && <div className="pools-list">{rows.map(({ pool, token, quote, nativeQuote, price }) => <article className="pool-directory-row" key={pool.id}>
       <div className="pool-directory-pair"><span className="pool-pair-icon" aria-hidden="true">⇄</span><div><h3>{token} / {quote}</h3><code title={assetUnit(pool.assetB)}>{shortUnit(assetUnit(pool.assetB))}</code></div></div>
       <dl className="pool-directory-metrics">
-        <div><dt>Trading price</dt><dd>{price} {nativeQuote ? `${quote} base units` : "ADA"}</dd></div>
-        <div><dt>{nativeQuote ? "Liquidity (quote × 2)" : "Liquidity (ADA × 2)"}</dt><dd>{nativeQuote ? format(pool.reserveA * BigInt(2)) + ` ${quote} base units` : formatAda(pool.reserveA * BigInt(2)) + " ADA"}</dd></div>
-        <div><dt>{nativeQuote ? `${quote} RESERVE` : "ADA RESERVE"}</dt><dd>{nativeQuote ? format(pool.reserveA) + " base units" : formatAda(pool.reserveA) + " ADA"}</dd></div>
-        <div><dt>FRACTION RESERVE</dt><dd>{format(pool.reserveB)} base units</dd></div>
+        <div><dt>Trading price</dt><dd>{price} {nativeQuote ? `${quote} base units` : adaUnit}</dd></div>
+        <div><dt>{nativeQuote ? "Liquidity (quote × 2)" : `Liquidity (${adaUnit} × 2)`}</dt><dd>{nativeQuote ? format(pool.reserveA * BigInt(2)) + ` ${quote} base units` : formatAda(pool.reserveA * BigInt(2)) + ` ${adaUnit}`}</dd></div>
+        <div><dt>{nativeQuote ? `${quote} reserve` : `${adaUnit} reserve`}</dt><dd>{nativeQuote ? format(pool.reserveA) + " base units" : formatAda(pool.reserveA) + ` ${adaUnit}`}</dd></div>
+        <div><dt>Fraction reserve</dt><dd>{format(pool.reserveB)} base units</dd></div>
         <div><dt>Swap fee</dt><dd>{(Number(pool.feeD - pool.feeN) / Number(pool.feeD) * 100).toLocaleString("en-US", { maximumFractionDigits: 4 })}%</dd></div>
       </dl>
       <Link className="primary-button pool-directory-trade" href={`/dex?pool=${encodeURIComponent(pool.id)}`}>Trade pair <span className="button-arrow" aria-hidden="true">↗</span></Link>
