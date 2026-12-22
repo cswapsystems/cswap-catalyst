@@ -3,7 +3,9 @@ import { pathToFileURL } from 'node:url';
 import * as t from '@lucid-evolution/lucid';
 import { buildMarketAction } from '../src/lib/marketplace.ts';
 import { networkProviderUrl } from '../src/lib/blockfrost-endpoint.mjs';
-import { assertDeployment, blueprintDigest, bootstrapBuilder, deploymentScripts, freshDeployment, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
+import { assertDeployment, blueprintDigest, bootstrapBuilder, deploymentScripts, freshDeployment, journaledSubmit, referenceNames, referenceOutput } from './lib/marketplace-deployment.mjs';
+
+export { journaledSubmit };
 
 const DEPLOYMENT = new URL('../marketplace-deployment.preprod.json', import.meta.url);
 const PENDING = new URL('../marketplace-deployment.preprod.pending.json', import.meta.url);
@@ -80,53 +82,6 @@ async function plan(ctx, previous) {
     limitation: 'No migration of old listings or liquidity. Final LP exit requires the recorded burn-capable pool identity seed.',
   }, null, 2));
   return { ...fresh, seed };
-}
-
-// Persist signed transactions before submission. Resuming rebroadcasts the same
-// bytes/hash, never creates a second identity when confirmation is ambiguous.
-function inputRefs(transaction) {
-  const inputs = transaction.body().inputs();
-  return Array.from({ length: inputs.len() }, (_, index) => {
-    const input = inputs.get(index);
-    return `${input.transaction_id().to_hex()}#${input.index()}`;
-  });
-}
-const recordedInputs = entry => entry.inputs || inputRefs(t.CML.Transaction.from_cbor_hex(entry.cbor));
-export async function journaledSubmit(ctx, journal, label, builder, persist) {
-  let entry = journal.transactions[label];
-  if (entry && label.startsWith('reference-') && (await ctx.lucid.transactionStatus(entry.hash)).status === 'not_found') {
-    // Blockfrost can report confirmation before its address UTxO index catches up.
-    // Rebuild ONLY when a different, confirmed journal transaction demonstrably
-    // consumed an input. A timeout/not-found response alone is never sufficient.
-    for (const [otherLabel, other] of Object.entries(journal.transactions)) {
-      if (otherLabel === label || !recordedInputs(other).some(input => recordedInputs(entry).includes(input))) continue;
-      if ((await ctx.lucid.transactionStatus(other.hash)).status !== 'confirmed') continue;
-      (journal.rejectedTransactions ||= []).push({ label, ...entry, conflictsWith: other.hash });
-      delete journal.transactions[label]; await persist(); entry = undefined;
-      console.log(`Rebuilding ${label}: its input was consumed by confirmed ${other.hash}.`);
-      break;
-    }
-  }
-  if (!entry) {
-    const utxos = await ctx.lucid.wallet().getUtxos();
-    const spent = new Set(Object.values(journal.transactions).flatMap(recordedInputs));
-    ctx.lucid.overrideUTxOs(utxos.filter(u => !u.scriptRef && !spent.has(`${u.txHash}#${u.outputIndex}`)));
-    let signed;
-    try { signed = await (await builder().complete()).sign.withWallet().complete(); }
-    finally { ctx.lucid.clearUTxOOverride(); }
-    entry = journal.transactions[label] = { hash: signed.toHash(), cbor: signed.toCBOR(), inputs: inputRefs(signed.toTransaction()) };
-    await persist();
-  }
-  if (ctx.lucid.fromTx(entry.cbor).toHash() !== entry.hash) throw new Error('Pending transaction bytes/hash mismatch.');
-  const status = await ctx.lucid.transactionStatus(entry.hash);
-  if (status.status === 'failed') throw new Error(`Pending ${label} failed; inspect ${entry.hash} before any retry.`);
-  if (status.status === 'not_found') {
-    const submitted = await ctx.lucid.config().provider.submitTx(entry.cbor);
-    if (submitted !== entry.hash) throw new Error('Submitted transaction hash mismatch.');
-  }
-  console.log(`${label}: ${entry.hash}`);
-  await ctx.lucid.awaitTxConfirmation(entry.hash, { timeout: 120_000, checkInterval: 3_000 });
-  return entry.hash;
 }
 
 async function redeploy(ctx, previous) {

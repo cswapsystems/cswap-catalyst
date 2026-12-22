@@ -1,7 +1,23 @@
 import * as t from '@lucid-evolution/lucid';
 import { createHash } from 'node:crypto';
 import { decodeSharedPool, marketAddressData, marketAssetData, marketUnit } from '../../src/lib/marketplace.ts';
-import { decodeRegistryDatum } from '../../src/lib/asset-registry.ts';
+
+function decodeRegistryDatum(raw) {
+  const root = t.Data.from(raw);
+  if (!(root instanceof t.Constr) || root.index !== 0 || root.fields.length !== 2) throw new Error('Invalid registry datum.');
+  const [version, values] = root.fields;
+  if (typeof version !== 'bigint' || version < 0n || !Array.isArray(values) || values.length > 50) throw new Error('Invalid registry state.');
+  const entries = values.map(value => {
+    if (!(value instanceof t.Constr) || value.index !== 0 || value.fields.length !== 2) throw new Error('Invalid registry entry.');
+    const [policy, name] = value.fields;
+    if (typeof policy !== 'string' || typeof name !== 'string' || !/^[0-9a-f]{56}$/.test(policy) || !/^(?:[0-9a-f]{2}){0,32}$/.test(name)) {
+      throw new Error('Invalid registry asset.');
+    }
+    return policy + name;
+  });
+  if (new Set(entries).size !== entries.length) throw new Error('Duplicate registry entries.');
+  return { version, entries };
+}
 
 export const referenceNames = ['orderbook', 'pool', 'lp', 'inventory'];
 function lucidNetwork(network) {
@@ -114,7 +130,7 @@ export function freshDeployment(code, previous, seed, teamKey, registrySnapshot,
   if (derived.registryAddress !== previous.registry.address) {
     if (!registrySnapshot) throw new Error('Registry blueprint has changed; review and authorize --replace-registry to copy its approved-asset list into a fresh registry.');
     if (previous.registry.issuer !== teamKey || registrySnapshot.address !== previous.registry.address || registrySnapshot.assets[previous.registry.token] !== 1n || !registrySnapshot.datum) throw new Error('Registry replacement requires its issuer and authenticated registry state.');
-    decodeRegistryDatum(t, registrySnapshot.datum);
+    decodeRegistryDatum(registrySnapshot.datum);
     const registryName = t.fromText('CSWAP_REGISTRY');
     registryIdentity = script(code, 'one_shot.one_shot.mint', [new t.Constr(0, [seed.txHash, BigInt(seed.outputIndex)]), registryName]);
     deployment.registry = { token: t.mintingPolicyToId(registryIdentity) + registryName, issuer: previous.registry.issuer,
@@ -156,10 +172,12 @@ export function bootstrapBuilder(lucid, deployment, identity, seed, registryIden
   return builder;
 }
 
-export function assertDeployment(code, deployment, poolUtxo, references) {
+export function assertDeployment(code, deployment, poolUtxo, references, expectedNetwork = deployment.network) {
   assertRoles(deployment);
+  if (expectedNetwork !== 'preprod' && expectedNetwork !== 'mainnet') throw new Error('Unsupported Cardano deployment network.');
+  if (deployment.network !== expectedNetwork) throw new Error(`Expected ${expectedNetwork} deployment manifest, found ${deployment.network}.`);
   const derived = deploymentScripts(code, deployment);
-  if (deployment.network !== 'preprod' || derived.orderbookAddress !== deployment.orderbookAddress || derived.poolAddress !== deployment.pool.address || derived.registryAddress !== deployment.registry.address) throw new Error('Deployment addresses do not match the blueprint.');
+  if (derived.orderbookAddress !== deployment.orderbookAddress || derived.poolAddress !== deployment.pool.address || derived.registryAddress !== deployment.registry.address) throw new Error('Deployment addresses do not match the blueprint.');
   if (t.mintingPolicyToId(derived.lp) !== deployment.pool.lpToken.slice(0, 56) || t.mintingPolicyToId(derived.inventory) !== deployment.pool.inventoryToken.slice(0, 56)) throw new Error('Deployment policies do not match the blueprint.');
   if (poolUtxo.address !== deployment.pool.address) throw new Error('Pool identity is not at its configured address.');
   const pool = decodeSharedPool(t, poolUtxo);
@@ -167,4 +185,51 @@ export function assertDeployment(code, deployment, poolUtxo, references) {
   const hashes = references.map(ref => ref.scriptRef && t.validatorToScriptHash(ref.scriptRef));
   if (references.length !== 4 || referenceNames.some(name => !hashes.includes(t.validatorToScriptHash(derived[name])))) throw new Error('All four distinct marketplace reference scripts must be present.');
   return { pool, scripts: { ...derived, references, identity: poolIdentity(code, deployment) } };
+}
+
+// Persist signed transactions before submission. Resuming rebroadcasts the same
+// bytes/hash, never creates a second identity when confirmation is ambiguous.
+function inputRefs(transaction) {
+  const inputs = transaction.body().inputs();
+  return Array.from({ length: inputs.len() }, (_, index) => {
+    const input = inputs.get(index);
+    return `${input.transaction_id().to_hex()}#${input.index()}`;
+  });
+}
+const recordedInputs = entry => entry.inputs || inputRefs(t.CML.Transaction.from_cbor_hex(entry.cbor));
+export async function journaledSubmit(ctx, journal, label, builder, persist) {
+  let entry = journal.transactions[label];
+  if (entry && label.startsWith('reference-') && (await ctx.lucid.transactionStatus(entry.hash)).status === 'not_found') {
+    // Blockfrost can report confirmation before its address UTxO index catches up.
+    // Rebuild ONLY when a different, confirmed journal transaction demonstrably
+    // consumed an input. A timeout/not-found response alone is never sufficient.
+    for (const [otherLabel, other] of Object.entries(journal.transactions)) {
+      if (otherLabel === label || !recordedInputs(other).some(input => recordedInputs(entry).includes(input))) continue;
+      if ((await ctx.lucid.transactionStatus(other.hash)).status !== 'confirmed') continue;
+      (journal.rejectedTransactions ||= []).push({ label, ...entry, conflictsWith: other.hash });
+      delete journal.transactions[label]; await persist(); entry = undefined;
+      console.log(`Rebuilding ${label}: its input was consumed by confirmed ${other.hash}.`);
+      break;
+    }
+  }
+  if (!entry) {
+    const utxos = await ctx.lucid.wallet().getUtxos();
+    const spent = new Set(Object.values(journal.transactions).flatMap(recordedInputs));
+    ctx.lucid.overrideUTxOs(utxos.filter(u => !u.scriptRef && !spent.has(`${u.txHash}#${u.outputIndex}`)));
+    let signed;
+    try { signed = await (await builder().complete()).sign.withWallet().complete(); }
+    finally { ctx.lucid.clearUTxOOverride(); }
+    entry = journal.transactions[label] = { hash: signed.toHash(), cbor: signed.toCBOR(), inputs: inputRefs(signed.toTransaction()) };
+    await persist();
+  }
+  if (ctx.lucid.fromTx(entry.cbor).toHash() !== entry.hash) throw new Error('Pending transaction bytes/hash mismatch.');
+  const status = await ctx.lucid.transactionStatus(entry.hash);
+  if (status.status === 'failed') throw new Error(`Pending ${label} failed; inspect ${entry.hash} before any retry.`);
+  if (status.status === 'not_found') {
+    const submitted = await ctx.lucid.config().provider.submitTx(entry.cbor);
+    if (submitted !== entry.hash) throw new Error('Submitted transaction hash mismatch.');
+  }
+  console.log(`${label}: ${entry.hash}`);
+  await ctx.lucid.awaitTxConfirmation(entry.hash, { timeout: 120_000, checkInterval: 3_000 });
+  return entry.hash;
 }
