@@ -1,14 +1,24 @@
+import { isIpfsCid } from "@/lib/asset-upload";
 import { gatewayHeaders, sniffGatewayMedia } from "@/lib/ipfs-content";
+import { readLocalAsset } from "@/lib/local-asset-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const CID_PATTERN = /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/;
 const gateways = ["https://gateway.pinata.cloud/ipfs/", "https://ipfs.io/ipfs/", "https://dweb.link/ipfs/"];
 
 export async function GET(_request: Request, context: RouteContext<"/api/ipfs/gateway/[cid]">) {
   const { cid } = await context.params;
-  if (!CID_PATTERN.test(cid)) return new Response("Invalid IPFS content identifier.", { status: 400 });
+  if (!isIpfsCid(cid)) return new Response("Invalid IPFS content identifier.", { status: 400 });
+
+  try {
+    const local = await readLocalAsset(cid);
+    if (local) {
+      return new Response(Buffer.from(local), { headers: gatewayHeaders(cid, sniffGatewayMedia(local)) });
+    }
+  } catch (error) {
+    console.error("Local asset storage read failed:", error instanceof Error ? error.name : "unknown");
+  }
 
   for (const gateway of gateways) {
     try {
