@@ -15,11 +15,9 @@ phrases, signing keys, payment keys, API credentials, or other secrets in them.
 | `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
 | `BLOCKFROST_API_URL` | For Demeter | Server only | Blockfrost-compatible Cardano API base URL, including `/api/v0`. Use the unauthenticated Preprod Demeter port URL. When unset, the old blockfrost.io URL remains the fallback. |
 | `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Demeter port key sent in the `project_id` header for reads, submission, evaluation, and Preprod deployment/acceptance scripts. |
-| `AWS_BRANCH` | Amplify | Server only | Only the hosted preprod branch on the Preprod network receives the asset storage and origin defaults. |
-| `ASSET_FILES_BUCKET` | Required outside hosted Preprod | Server only | S3 bucket for public, content-addressed asset files. Use a separate bucket for each network. |
-| `ASSET_FILES_REGION` | Required outside hosted Preprod | Server only | Region of the asset bucket; defaults to `AWS_REGION` when omitted. |
-| `ASSET_FILES_PUBLIC_BASE_URL` | Required outside hosted Preprod | Server only | Credential-free HTTPS CloudFront base URL serving the asset bucket. The URL is recorded in mint metadata. |
-| `ASSET_FILES_ALLOWED_ORIGIN` | Required for other hosted branches | Server only | Exact public application origin, such as `https://example.com`, used to validate the browser Origin header behind Amplify's reverse proxy. No trailing slash. |
+| `AWS_BRANCH` | Amplify | Server only | Only the hosted preprod branch on the Preprod network receives the Preprod upload-origin default. |
+| `ASSET_FILES_DIR` | Optional (recommended in self-hosted prod) | Server only | Persistent directory on the Next.js server where wallet-authorized public asset files are stored by CIDv1 (`bafkrei...`) and served from `/api/ipfs/gateway/[cid]`. Defaults to `.data/asset-files`. |
+| `ASSET_FILES_ALLOWED_ORIGIN` | Required in production | Server only | Exact public application origin, such as `https://example.com`, used to validate the browser Origin header behind a reverse proxy. No trailing slash. |
 | `WALLET_MEMORY_TABLE_NAME` | For backend wallet history | Server only | Separate DynamoDB table used by `/api/wallet-memory`. The wallet picker still works without it. See [recent wallet memory](WALLET_MEMORY.md). |
 | `WALLET_MEMORY_COOKIE_SECRET` | For backend wallet history | Server only | Stable random secret of at least 32 characters that signs anonymous browser cookies. Never use a `NEXT_PUBLIC_` prefix. |
 | `AWS_REGION` | For local DynamoDB access | Server only | Region of the wallet-memory table when running locally with AWS credentials. Hosted AWS runtimes normally supply this automatically. |
@@ -37,9 +35,7 @@ For ordinary local development, a minimal `.env.local` is:
 NEXT_PUBLIC_CARDANO_NETWORK=preprod
 BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0
 BLOCKFROST_PROJECT_ID=
-ASSET_FILES_BUCKET=
-ASSET_FILES_REGION=
-ASSET_FILES_PUBLIC_BASE_URL=
+ASSET_FILES_DIR=
 ASSET_FILES_ALLOWED_ORIGIN=
 ```
 
@@ -56,8 +52,10 @@ Demeter accepts `project_id` headers. Its port supplies the application's chain
 reads, submission and evaluation; the self-hosted Dolos endpoint is no longer
 used. Demeter does not serve `/txs/{hash}/mints` directly, so the app derives
 mint history from transaction CBOR returned by the same port. Its Blockfrost
-port has no IPFS routes. New mint files are stored through the wallet-authorized
-S3 upload route; the IPFS gateway remains for existing asset links. Demeter may lag between a
+port has no IPFS routes. New mint files are stored locally by the Next.js server
+via `/api/asset-files/upload` using `ipfs://` CIDv1 naming and served through
+`/api/ipfs/gateway/[cid]` (which also falls back to public IPFS gateways for
+legacy pinned assets). Demeter may lag between a
 submitted transaction and its confirmed-transaction lookup, so retain hashes
 and reconcile on chain before retrying. See the
 [Demeter Blockfrost documentation](https://demeter.run/docs/blockfrost).
@@ -98,7 +96,7 @@ Preprod build:
 
 - `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
 - `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter chain access
-- `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, `ASSET_FILES_PUBLIC_BASE_URL`, and the exact public `ASSET_FILES_ALLOWED_ORIGIN` when hosted mint uploads are enabled
+- `ASSET_FILES_DIR` (on persistent hosts) and the exact public `ASSET_FILES_ALLOWED_ORIGIN` when hosted mint uploads are enabled
 - `WALLET_MEMORY_TABLE_NAME` and `WALLET_MEMORY_COOKIE_SECRET` only after the separate wallet-memory table and runtime IAM access are configured
 - `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
 

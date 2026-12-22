@@ -1,30 +1,62 @@
 export type UploadKind = "image" | "proof" | "metadata";
 export type MediaType = "image/png" | "image/jpeg" | "image/webp" | "application/pdf" | "application/json";
 
-// Only the hosted Preprod branch has provisioned defaults.
+const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
+export const IPFS_CID_PATTERN = /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/;
+
+// Only the hosted Preprod branch has a provisioned public-origin default.
 export function uploadDefaults(network: "preprod" | "mainnet", branch?: string) {
   if (network !== "preprod" || branch !== "preprod") return undefined;
   return {
-    bucket: "cswap-rwa-assets-preprod-515048575435",
-    region: "us-west-1",
-    publicBase: "https://d28l3jttcey18e.cloudfront.net",
     origin: "https://preprod.d1g3uigoyq3hsb.amplifyapp.com",
   };
 }
 
-export function storageBaseUrl(value: string | undefined): string {
-  if (!value) throw new Error("ASSET_FILES_PUBLIC_BASE_URL is required.");
-  const url = new URL(value);
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password || url.search || url.hash) {
-    throw new Error("ASSET_FILES_PUBLIC_BASE_URL must be a credential-free HTTPS URL.");
-  }
-  return url.href.replace(/\/+$/, "");
+export function isIpfsCid(value: string): boolean {
+  return IPFS_CID_PATTERN.test(value);
 }
 
-export function storageObjectKey(kind: UploadKind, sha256: string, mediaType: MediaType): string {
-  if (!isUploadKind(kind) || !/^[0-9a-f]{64}$/.test(sha256)) throw new Error("Invalid asset file identity.");
-  const extension = mediaType === "image/png" ? "png" : mediaType === "image/jpeg" ? "jpg" : mediaType === "image/webp" ? "webp" : mediaType === "application/pdf" ? "pdf" : "json";
-  return `assets/${kind}/${sha256}.${extension}`;
+export function isIpfsUri(value: string): boolean {
+  return value.startsWith("ipfs://") && isIpfsCid(value.slice(7));
+}
+
+function encodeBase32Lower(bytes: Uint8Array): string {
+  let bits = 0;
+  let value = 0;
+  let output = "";
+  for (const byte of bytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      bits -= 5;
+      output += BASE32_ALPHABET[(value >>> bits) & 31];
+    }
+  }
+  if (bits > 0) output += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return output;
+}
+
+// Encodes a 32-byte SHA-256 hex digest as a standards-compliant CIDv1 (raw codec 0x55, sha2-256 0x12, base32lower).
+export function sha256ToIpfsCid(sha256: string): string {
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("Invalid SHA-256 digest.");
+  const raw = new Uint8Array(36);
+  raw[0] = 0x01; // CIDv1
+  raw[1] = 0x55; // raw codec
+  raw[2] = 0x12; // sha2-256 multihash code
+  raw[3] = 0x20; // 32-byte digest length
+  for (let index = 0; index < 32; index++) {
+    raw[4 + index] = Number.parseInt(sha256.slice(index * 2, index * 2 + 2), 16);
+  }
+  return "b" + encodeBase32Lower(raw);
+}
+
+export function ipfsUriFromSha256(sha256: string): string {
+  return `ipfs://${sha256ToIpfsCid(sha256)}`;
+}
+
+export function ipfsGatewayPath(cid: string): string {
+  if (!isIpfsCid(cid)) throw new Error("Invalid IPFS content identifier.");
+  return `/api/ipfs/gateway/${cid}`;
 }
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
