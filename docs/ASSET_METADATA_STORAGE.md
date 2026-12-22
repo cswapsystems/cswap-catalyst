@@ -15,13 +15,19 @@ New assets store their public image, proof-of-authenticity PDF, and `cswap.rwa-m
 
 ## Deployment & persistence notes
 
-- **Persistent volume required**: Local filesystem storage requires a persistent host disk or mounted container volume (for example, a VPS, EC2 instance, or Docker host with `ASSET_FILES_DIR=/var/lib/cswap/asset-files`). Serverless / ephemeral hosting such as AWS Amplify `WEB_COMPUTE` does **not** persist local disk writes across cold starts, scaling, or deployments.
-- **External wallet & explorer visibility**: Because files are hosted locally on this Next.js server using `ipfs://` naming without pinning to the public IPFS network, they render inside this application via `/api/ipfs/gateway/[cid]` but will not resolve in external Cardano wallets or explorers unless you also pin the files to IPFS. Because every filename is a genuine CIDv1 (`raw`, `sha2-256`), pinning the directory later produces identical `ipfs://<cid>` identifiers with zero metadata migration.
-- **Production origin validation**: Set `ASSET_FILES_ALLOWED_ORIGIN` to the exact public application origin (e.g. `https://app.example.com`, no trailing slash) in production.
+- **AWS Amplify / Lambda (recommended S3 mode):** Set `ASSET_FILES_BUCKET` (and `ASSET_FILES_REGION` or `AWS_REGION`) and attach an Amplify Compute Role with `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::<bucket>/assets/*` (see `infra/asset-metadata/template.yaml`). Uploads write content-addressed `assets/<cid>` objects with `IfNoneMatch: "*"` and `ChecksumSHA256`, and `/api/ipfs/gateway/[cid]` serves them directly from S3 with zero cold-start data loss.
+- **Self-hosted persistent volume (local mode):** Leave `ASSET_FILES_BUCKET` unset and mount a persistent host disk or container volume at `ASSET_FILES_DIR` (for example `/var/lib/cswap/asset-files`). Serverless / ephemeral hosting without `ASSET_FILES_BUCKET` writes to `/tmp`, which does **not** persist across cold starts, scaling, or deployments.
+- **External wallet & explorer visibility**: Because files are stored using genuine CIDv1 (`raw`, `sha2-256`) naming, they render inside this application via `/api/ipfs/gateway/[cid]` and can later be pinned to public IPFS to produce identical `ipfs://<cid>` identifiers with zero metadata migration.
+- **Production origin validation**: Set `ASSET_FILES_ALLOWED_ORIGIN` to the exact public application origin (e.g. `https://mainnet.d1g3uigoyq3hsb.amplifyapp.com`, no trailing slash) in production.
 
 ## Configuration
 
 ```dotenv
+# S3 mode (AWS Amplify / Lambda)
+ASSET_FILES_BUCKET=cswap-rwa-assets-mainnet-515048575435
+ASSET_FILES_REGION=us-west-1
+ASSET_FILES_ALLOWED_ORIGIN=https://mainnet.d1g3uigoyq3hsb.amplifyapp.com
+
+# Local disk mode (leave ASSET_FILES_BUCKET unset)
 ASSET_FILES_DIR=/var/lib/cswap/asset-files
-ASSET_FILES_ALLOWED_ORIGIN=https://app.example.com
 ```

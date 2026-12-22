@@ -22,7 +22,7 @@ import {
   uploadLengthError,
   uploadOriginIsAllowed,
 } from "../src/lib/asset-upload.ts";
-import { localAssetPath, readLocalAsset, writeLocalAsset } from "../src/lib/local-asset-store.ts";
+import { localAssetPath, readLocalAsset, s3AssetKey, writeLocalAsset } from "../src/lib/local-asset-store.ts";
 
 test("only hosted Preprod receives the Preprod origin default", () => {
   const defaults = uploadDefaults("preprod", "preprod");
@@ -110,6 +110,57 @@ test("local asset store writes and reads by CID and blocks path traversal", asyn
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("S3 asset store writes idempotently and reads by CID under assets/<cid>", async () => {
+  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6]);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  const cid = sha256ToIpfsCid(sha256);
+  const objects = new Map();
+  const seenCommands = [];
+  const fakeS3 = {
+    async send(command) {
+      seenCommands.push(command.constructor.name);
+      const { Bucket, Key } = command.input;
+      if (command.constructor.name === "PutObjectCommand") {
+        assert.equal(Bucket, "cswap-test-bucket");
+        assert.equal(Key, s3AssetKey(cid));
+        assert.equal(command.input.IfNoneMatch, "*");
+        assert.equal(command.input.ContentType, "image/png");
+        assert.equal(command.input.ChecksumSHA256, createHash("sha256").update(bytes).digest("base64"));
+        if (objects.has(Key)) {
+          const err = new Error("Precondition failed");
+          err.name = "PreconditionFailed";
+          err.$metadata = { httpStatusCode: 412 };
+          throw err;
+        }
+        objects.set(Key, command.input.Body);
+        return {};
+      }
+      if (command.constructor.name === "GetObjectCommand") {
+        if (!objects.has(Key)) {
+          const err = new Error("Not found");
+          err.name = "NoSuchKey";
+          err.$metadata = { httpStatusCode: 404 };
+          throw err;
+        }
+        const stored = objects.get(Key);
+        return { Body: { transformToByteArray: async () => stored } };
+      }
+      throw new Error(`Unexpected command: ${command.constructor.name}`);
+    },
+  };
+  const opts = { bucket: "cswap-test-bucket", region: "us-west-1", contentType: "image/png", s3Client: fakeS3 };
+
+  assert.equal(await readLocalAsset(cid, opts), null);
+  assert.equal(await writeLocalAsset(cid, bytes, opts), `s3://cswap-test-bucket/assets/${cid}`);
+  assert.deepEqual(await readLocalAsset(cid, opts), bytes);
+  // Duplicate write receives 412 PreconditionFailed and succeeds idempotently.
+  assert.equal(await writeLocalAsset(cid, bytes, opts), `s3://cswap-test-bucket/assets/${cid}`);
+  assert.throws(() => s3AssetKey("../escape"));
+  await assert.rejects(() => writeLocalAsset("../escape", bytes, opts));
+  assert.equal(await readLocalAsset("../escape", opts), null);
+  assert.deepEqual(seenCommands, ["GetObjectCommand", "PutObjectCommand", "GetObjectCommand", "PutObjectCommand"]);
 });
 
 test("wallet upload signature is bound to file hash, network and expiry", async () => {

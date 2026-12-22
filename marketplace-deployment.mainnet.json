@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 14,
+  "network": "mainnet",
+  "team": "ecbb5b1cfa20783895c021abd4b3eb57a979d7cd64f67ddab7659955",
+  "batcher": "9b9e5ea77dc4dd492d97a3e310dfb2fb42748130062565c326aaef46",
+  "blueprintDigest": "ba734366bdd1bd14bb04233175992e5348231892f0112dd4d08da1b078aba821",
+  "registry": {
+    "token": "de0e988a11947d809090b7f7f5d72e45f1832bf8f1ee153b4ac256b443535741505f5245474953545259",
+    "issuer": "ecbb5b1cfa20783895c021abd4b3eb57a979d7cd64f67ddab7659955",
+    "initialDatum": "d8799f0080ff",
+    "address": "addr1wx5zuzj4gtu0cjrd03j5kcwmp2m2w9596qm729ufhqgnnxgqpp4qs",
+    "transaction": "aa18e880a5cf52e5709e25718d5b8d686ae6100daeda150bb5fb0424d85b20db"
+  },
+  "pool": {
+    "token": "c7343b6a69e208086715a1a50c55a3a5d5d3ca9a8823074885ab3f9943535741505f51554f54455f504f4f4c",
+    "identitySeed": {
+      "txHash": "62213046620cc3476d9d982ee5ade21b6538b9e84e6a64b635855bbdc44fbb29",
+      "outputIndex": 0
+    },
+    "lpToken": "2eb815ae41d15b695686c9493f9ad450adae0b5fa4d1ede9ccc85c4d43535741505f504f4f4c5f4c50",
+    "inventoryToken": "ae5f3b596d9380c48eb9fa223e91dcefd9ac1c31dcf10ad7af97723e43535741505f494e56454e544f5259",
+    "quoteUnit": "lovelace",
+    "minCashReserve": "20000000",
+    "address": "addr1wxvvlpjvp5yqlcazl7afuuw2a6dnvkmng8e8vjccajdmm6glfej9e",
+    "transaction": "aa18e880a5cf52e5709e25718d5b8d686ae6100daeda150bb5fb0424d85b20db"
+  },
+  "referenceScripts": [
+    {
+      "txHash": "632eba0a35ff3cfaced5419f72e4ee66e21eb037da6e5708e13bb1a4981fbd5f",
+      "outputIndex": 0
+    },
+    {
+      "txHash": "4133e4391341ffc662f5a50f2376bf8cf58495facfd55ede8fed2f3875c0300f",
+      "outputIndex": 0
+    },
+    {
+      "txHash": "0383d171f03fab7545d591bae6996c9128ac7cf5c27f9854bdc0132cd996e1e4",
+      "outputIndex": 0
+    },
+    {
+      "txHash": "59c304b112463c47cdd13a826bd4bfdd709d0cc6094dc881409420ed755d496d",
+      "outputIndex": 0
+    }
+  ],
+  "orderbookAddress": "addr1wy9kl4qypt7zhkkzuhnq3ldrx8ycgx8sqed2pdfl2ua22agc2naym",
+  "referenceCustody": {
+    "address": "addr1wyjswyl7spa3pw5yyy7dzum02qnyrd5ctfnzrklu5qmleeq9gww4p",
+    "script": {
+      "type": "Native",
+      "script": "8200581cecbb5b1cfa20783895c021abd4b3eb57a979d7cd64f67ddab7659955"
+    }
+  }
+}

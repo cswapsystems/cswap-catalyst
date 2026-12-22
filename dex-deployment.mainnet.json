@@ -1,0 +1,12 @@
+{
+  "network": "mainnet",
+  "admin": "ecbb5b1cfa20783895c021abd4b3eb57a979d7cd64f67ddab7659955",
+  "blueprintDigest": "fb84c3fcef8fa2c19e98c0c3e107ba3ef94de3528bb78daf804ac472131fe279",
+  "factoryToken": "339590b9fbeb3d5744b9302795b3ed9bf368aa5af81aa9480a650ca343535741505f4445585f464143544f5259",
+  "factoryAddress": "addr1w8cpkafl4fugwr2xa07jjkjp6skkt2jldkn6y7wvj7e9kjgf4tutg",
+  "ammAddress": "addr1w9950w35c5sjjhv08cmczjhgkvfdl4mpq4hdgmz5cxus0gs8dj3v2",
+  "lpPolicyId": "741c61b714b13343b08ce91b43fff0aa3d9f0aaf91f4b0fcca479b1f",
+  "poolPolicyId": "25b6234ebc777a8a7e3941090178ab11725f22c715c0534d3d8712f6",
+  "bootstrapOfferAddress": "addr1wxn0rrc7sjh54jppmq64smzw4ntx8wmt347ewwm574fukncy3ynqe",
+  "transaction": "fe0e14382cd68e95c36060fd6757b9657df42f6a64f451a414bbfe49b74c883e"
+}

@@ -50,9 +50,9 @@ export async function POST(request: Request) {
 
   const cid = sha256ToIpfsCid(sha256);
   try {
-    await writeLocalAsset(cid, bytes);
+    await writeLocalAsset(cid, bytes, { contentType: mediaType });
   } catch (error) {
-    console.error("Local asset storage write failed:", error instanceof Error ? error.name : "unknown");
+    console.error("Asset storage write failed:", error instanceof Error ? error.name : "unknown");
     return Response.json({ error: "Unable to store the public asset file. Retry shortly." }, { status: 502 });
   }
   return Response.json({ uri: `ipfs://${cid}`, cid, gatewayUrl: ipfsGatewayPath(cid), mediaType, sha256 }, { headers: { "Cache-Control": "no-store" } });
