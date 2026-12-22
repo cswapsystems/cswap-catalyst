@@ -789,3 +789,99 @@ footer b, footer a:hover { color: var(--moss); }
   .registry-control-queue .registry-request-list { max-height: none; padding-right: 0; }
   .registry-approved-list > ul { max-height: none; }
 }
+
+/* Enterprise workspace density -------------------------------------------- */
+.page-main, footer { width: min(1320px, calc(100% - 40px)); }
+footer { padding: 18px 0; }
+.workspace, .wallet-directory, .wallet-assets-board, .asset-browser, .history-board { border-radius: 10px !important; }
+.form-card, .wallet-assets-board, .vault-board, .dex-card, .dex-pools, .dex-bootstrap,
+.marketplace-card, .marketplace-book, .my-wallet-board, .asset-registry-overview,
+.asset-registry-list-card, .asset-registry-actions, .portfolio-positions, .operator-controls,
+.registry-control-status, .registry-control-card, .registry-control-admin, .registry-guide,
+.team-overview, .team-pricing, .team-liquidity, .wallet-directory, .protocol-statistics .work-card {
+  padding: clamp(16px, 2vw, 22px);
+  border-radius: 10px;
+}
+.wallet-assets-board, .vault-board, .pools-directory, .my-wallet-board, .asset-registry-actions, .team-console { margin-bottom: 24px; }
+.section-heading h2, .vault-board-head h2, .wallet-directory h2 { margin-top: 4px; font-size: 22px; letter-spacing: -.5px; }
+.side-panel { top: 16px; padding: 22px 20px; }
+.side-panel h3 { font-size: 22px; }
+.panel-orbit { width: 64px; height: 64px; margin: 16px 0 14px; }
+.panel-orbit i { inset: 7px; }
+.panel-orbit i:nth-child(2) { inset: 14px; }
+.panel-orbit b { font-size: 13px; letter-spacing: .4px; }
+.panel-copy { margin-top: 10px; font-size: 13px; line-height: 1.55; }
+.benefit-list { margin-top: 18px; padding-top: 14px; }
+.benefit-list div { gap: 10px; padding: 6px 0; font-size: 13px; }
+.field-grid { gap: 14px; margin-top: 18px; }
+.field input, .field select { height: 42px; font-size: 14px; }
+.field select { line-height: 40px; }
+.field-label, .field > span:first-child { margin-bottom: 6px; }
+.segmented-control { margin-top: 16px; }
+.segmented-control button { padding: 7px 12px; font-size: 13px; }
+.calculation-card, .market-note { margin-top: 16px; padding: 13px 15px; }
+.upload-zone { min-height: 68px; padding: 12px 14px; margin-top: 14px; }
+.upload-list .upload-zone:first-child { margin-top: 14px; }
+.form-footer { padding-top: 16px; margin-top: 18px; gap: 14px; }
+.primary-button { min-height: 40px; padding: 9px 15px; border-radius: 8px; }
+.mint-intro, .directory-intro, .marketplace-intro, .dex-intro { margin-top: 10px; font-size: 14px; line-height: 1.5; }
+.mint-form-section { margin: 20px 0 0; }
+.mint-form-section > p { margin-top: 10px; }
+.mint-form-section .field-grid { margin-top: 14px; }
+.public-data-confirmation { margin-top: 16px; padding: 12px 14px; border-radius: 8px; }
+.metadata-template { margin-top: 16px; border-radius: 8px; }
+.metadata-template summary { padding: 11px 14px; }
+.wallet-assets-address { margin-top: 14px; }
+.wallet-assets-summary { gap: 12px; margin: 14px 0 12px; }
+.wallet-assets-summary > div { padding: 13px 15px; }
+.wallet-assets-summary dd { font-size: clamp(19px, 2.2vw, 24px); }
+.wallet-assets-search { margin: 14px 0 12px; }
+.wallet-assets-groups { gap: 20px; margin-top: 18px; }
+.wallet-assets-group-heading { padding-bottom: 10px; }
+.wallet-assets-group-heading h3 { font-size: 18px; }
+.wallet-asset-row { gap: 16px; padding: 14px 0; }
+.wallet-assets-empty { margin-top: 14px; padding: 18px; gap: 10px; }
+.vault-address { margin-top: 14px; padding: 12px 14px; }
+.vault-summary { gap: 12px; margin: 14px 0; }
+.vault-summary > div { padding: 13px 15px; }
+.vault-utxo-list { gap: 12px; margin-top: 14px; }
+.vault-utxo-card { padding: 15px 16px; border-radius: 10px; }
+.vault-utxo-details { gap: 10px; margin: 12px 0; }
+.vault-utxo-details > div { padding: 10px 12px; }
+.vault-contents { padding-top: 12px; }
+.dex-workbench-swap { margin: 20px auto; }
+.dex-workbench-swap .dex-card { padding: 18px; border-radius: 12px; }
+.swap-fields { margin-top: 16px; }
+.swap-token-panel { padding: 13px 14px; border-radius: 10px; }
+.swap-submit { margin-top: 16px; }
+.swap-submit > .primary-button { min-height: 46px; }
+.dex-tabs { margin-top: 16px; }
+.dex-field, .dex-form-grid { margin-top: 16px; }
+.dex-pool { padding: 13px 14px; margin-top: 10px; }
+.pools-list { gap: 10px; margin-top: 16px; }
+.pool-directory-row { gap: 16px; padding: 13px 15px; }
+.dex-bootstrap-steps { gap: 10px; margin-top: 16px; }
+.dex-bootstrap-steps li { padding: 12px; }
+.dex-bootstrap-form { margin-top: 16px; padding: 16px; }
+.dex-bootstrap-book { margin-top: 20px; padding-top: 18px; }
+.dex-bootstrap-offer { gap: 14px; padding: 14px; }
+.position-summary { gap: 12px; margin: 14px 0 12px; }
+.position-summary > div, .execution-preview { padding: 13px 15px; }
+.position-card, .operator-request, .price-quote-card, .registry-admin-action, .registry-approved-list { padding: 15px 16px; }
+.position-group { margin-top: 20px; }
+.my-wallet-summary { gap: 12px; margin-top: 16px; }
+.my-wallet-summary > div { padding: 14px 16px; }
+.my-wallet-empty { padding: 18px; margin-top: 16px; }
+.asset-registry-counts { gap: 10px; margin-top: 16px; }
+.asset-registry-counts dl { padding: 13px 14px; }
+.asset-registry-units > li, .asset-registry-requests > li { padding: 12px 14px; }
+.protocol-statistics { gap: 12px; }
+.protocol-statistics .team-metrics { margin-top: 14px; }
+.protocol-statistics .team-metrics > div { padding: 12px; }
+.registry-guide-steps { gap: 14px; margin: 16px 0; }
+.registry-guide-steps li { padding: 14px; }
+.asset-action-dialog .form-card, .listing-dialog, .marketplace-edit-dialog { padding: 20px; }
+@media (max-width: 600px) {
+  .page-main, footer { width: min(100% - 24px, 1320px); }
+  .form-card, .side-panel, .wallet-assets-board, .vault-board, .dex-card, .dex-pools, .dex-bootstrap { padding: 14px; }
+}
