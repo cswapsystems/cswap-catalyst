@@ -16,7 +16,7 @@ export default function PlatformHeader() {
   const section = navigation.section?.label === "Operations" && !canOperate ? null : navigation.section;
 
   return <><header className="app-header">
-    <Link href="/marketplace" className="app-brand" aria-label="CSWAP marketplace"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>CSWAP<span className="app-brand-suffix"> Systems</span></span></Link>
+    <Link href="/marketplace" className="app-brand" aria-label="CSWAP RWA - Catalyst marketplace"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span>CSWAP<span className="app-brand-suffix"> RWA - Catalyst</span></span></Link>
     <nav className="app-primary-nav" aria-label="Main navigation">
       {primaryNavigation.map(({ href, label }) => <Link key={href} href={href} className={primary === href ? "active" : ""} aria-current={path === href ? "page" : primary === href ? "location" : undefined}>{label}</Link>)}
     </nav>

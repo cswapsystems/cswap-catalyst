@@ -6,7 +6,7 @@ const networkNotice = process.env.NEXT_PUBLIC_CARDANO_NETWORK === "mainnet"
 
 export default function PlatformFooter() {
   return <footer>
-    <span>CSWAP Systems</span>
+    <span>CSWAP RWA - Catalyst</span>
     <span>{networkNotice}</span>
     <div>
       <Link href="/protocol">Protocol status</Link>
