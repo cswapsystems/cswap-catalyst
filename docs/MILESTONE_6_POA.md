@@ -3,7 +3,7 @@
 **Project:** CSWAP: Real World Asset Expansion - Real Value for Cardano (`#1300075` · `F13: Cardano Use Cases: Product`)  
 **Milestone:** Milestone 6 (Final Milestone — `Solution Delivery`)
 
-> Copy and paste the text below directly into the Project Catalyst Milestone 6 Proof of Achievement form after inserting your YouTube Closeout Video URL(s).
+> Copy and paste the text below directly into the Project Catalyst Milestone 6 Proof of Achievement form. All live links—including the self-hosted Closeout Videos—are ready.
 
 ---
 
@@ -32,9 +32,10 @@ Thank you to the Milestone Reviewers and Signoff team for the clear guidance on 
 
 - **1. Final Closeout Report (Public):**  
   https://github.com/cswapsystems/cswap-catalyst/blob/main/docs/CATALYST_FINAL_COMPLETION_REPORT.md
-- **2. Final Closeout Videos (Public):**  
-  - Video 1 — Live Cardano Mainnet Platform Demo: _[Insert YouTube Link 1]_
-  - Video 2 — Smart Contracts, Mainnet Proof & Automated Verification: _[Insert YouTube Link 2]_
+- **2. Final Closeout Videos (Public — Self-Hosted on Mainnet App & S3/CloudFront):**  
+  - Interactive Closeout Showcase Page (embedded players + chapter guide + proofs): https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/catalyst-closeout
+  - Video 1 — Live Cardano Mainnet Platform Demo (`1080p`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-1-mainnet-demo.webm
+  - Video 2 — Smart Contracts, Mainnet Proof & Automated Verification (`1080p`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-2-onchain-and-tests.webm
 - **3. Open-Source Smart Contracts & Plutus V3 Scripts (Apache 2.0):**  
   - Repository: https://github.com/cswapsystems/cswap-catalyst
   - License (Apache 2.0): https://github.com/cswapsystems/cswap-catalyst/blob/main/LICENSE
