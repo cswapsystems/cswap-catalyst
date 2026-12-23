@@ -25,7 +25,7 @@ export default function HeaderDisclosure({ label, children, active = false }: { 
       event.stopPropagation();
     }
   }}>
-    <summary className={active ? "is-active" : undefined}>{label}<span aria-hidden="true" className="disclosure-chevron">⌄</span></summary>
+    <summary className={active ? "is-active" : undefined}>{label}<span aria-hidden="true" className="disclosure-chevron"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span></summary>
     <div className="header-disclosure-panel" onClick={event => {
       if (event.target instanceof Element && event.target.closest("a") && ref.current) ref.current.open = false;
     }}>{children}</div>

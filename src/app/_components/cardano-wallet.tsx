@@ -30,7 +30,7 @@ export default function CardanoWalletButton() {
     <button type="button" className="header-disconnect" onClick={disconnect}>Disconnect wallet</button>
   </HeaderDisclosure>;
 
-  return <span className="wallet-connect-wrap"><HeaderDisclosure label={<><span className="wallet-glyph" aria-hidden="true">⌁</span>{status === "connecting" ? "Connecting…" : "Connect wallet"}</>}>
+  return <span className="wallet-connect-wrap"><HeaderDisclosure label={<><span className="wallet-glyph" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M10.75 7.25H14.25V9.75H10.75C10.06 9.75 9.5 9.19 9.5 8.5C9.5 7.81 10.06 7.25 10.75 7.25Z" stroke="currentColor" strokeWidth="1.3" /></svg></span>{status === "connecting" ? "Connecting…" : "Connect wallet"}</>}>
     <span className="header-menu-label">Installed Cardano wallets</span>
     {wallets.length ? wallets.map((wallet) => <button key={wallet.key} type="button" className="header-wallet-option" disabled={status === "connecting"} onClick={() => void connect(wallet.key)}>{wallet.name}<small>Cardano {lucidNetwork}</small></button>) : <p className="header-wallet-empty">No CIP-30 wallet detected. Install a Cardano browser wallet, then reload this page.</p>}
     <RecentWallets />
