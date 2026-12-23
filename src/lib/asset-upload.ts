@@ -65,7 +65,14 @@ export const MAX_UPLOAD_FIELDS = 6;
 export const MAX_UPLOAD_BYTES = MAX_FILE_BYTES + 16 * 1024;
 
 export function uploadOriginIsAllowed(origin: string | null, requestUrl: string, production: boolean, hostedOrigin: string | undefined): boolean {
-  return Boolean(origin && origin === (production ? hostedOrigin : new URL(requestUrl).origin));
+  if (!origin) return false;
+  if (!production) return origin === new URL(requestUrl).origin;
+  if (!hostedOrigin) return false;
+  return hostedOrigin
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .includes(origin);
 }
 
 export function isUploadKind(value: unknown): value is UploadKind {
