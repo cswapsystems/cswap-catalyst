@@ -31,15 +31,20 @@
 .header-wallet-full-address { display: block; padding: 8px 12px 14px; overflow-wrap: anywhere; color: var(--muted); font-size: 11px; }
 .header-wallet-label { display: none; }
 .header-disconnect { color: #ffb4a9; }
-.header-wallet-option { display:block; width:100%; padding:10px 12px; color:var(--ink); border:0; border-radius:7px; background:transparent; text-align:left; font-size:14px; font-weight:700; }
+.header-wallet-option { display:flex; align-items:center; gap:10px; width:100%; padding:9px 10px; color:var(--ink); border:0; border-radius:8px; background:transparent; text-align:left; font-size:14px; font-weight:700; cursor:pointer; }
 .header-wallet-option:hover,.header-wallet-option:focus-visible { background:#283028; }
+.header-wallet-option-copy { flex:1; min-width:0; }
+.header-wallet-option-copy > span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .header-wallet-option small { display:block; margin-top:2px; color:var(--muted); font-size:11px; font-weight:400; }
 .header-wallet-option:disabled { opacity:.55; cursor:wait; }
+.header-wallet-icon-box { display:inline-flex; align-items:center; justify-content:center; flex:0 0 28px; width:28px; height:28px; border:1px solid #353f35; border-radius:7px; background:#202620; color:var(--lime); overflow:hidden; }
+.header-wallet-icon { display:block; width:20px; height:20px; object-fit:contain; border-radius:4px; }
+.header-wallet-pill-icon { display:block; flex:0 0 16px; width:16px; height:16px; object-fit:contain; border-radius:4px; }
 .header-wallet-empty,.header-wallet-error { padding:10px 12px; color:var(--muted); font-size:12px; line-height:1.4; }
 .header-wallet-error { color:#ffb4a9; }
-.header-wallet-recent { display:flex; align-items:center; gap:6px; padding:3px 6px; border-radius:7px; }
+.header-wallet-recent { display:flex; align-items:center; gap:6px; padding:3px 6px; border-radius:8px; }
 .header-wallet-recent:hover { background:#283028; }
-.header-wallet-recent > button:first-child { flex:1; min-width:0; padding:7px 6px; border:0; background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
+.header-wallet-recent > button:first-child { display:flex; align-items:center; gap:10px; flex:1; min-width:0; padding:6px; border:0; background:transparent; color:var(--ink); text-align:left; cursor:pointer; }
 .header-wallet-recent strong,.header-wallet-recent small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .header-wallet-recent strong { font-size:12px; }
 .header-wallet-recent > button:disabled { opacity:.5; cursor:not-allowed; }

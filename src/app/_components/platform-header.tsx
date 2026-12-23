@@ -27,6 +27,7 @@ export default function PlatformHeader() {
         <Link href="/protocol" aria-current={path === "/protocol" ? "page" : undefined}>Protocol overview<small>Public deployment statistics</small></Link>
         <Link href="/asset-registry" aria-current={path === "/asset-registry" ? "page" : undefined}>Approved assets<small>Check registry admission</small></Link>
         <Link href="/vault" aria-current={path === "/vault" ? "page" : undefined}>Vault activity<small>Inspect assets held in custody</small></Link>
+        <Link href="/catalyst-closeout" aria-current={path === "/catalyst-closeout" ? "page" : undefined}>Catalyst closeout<small>Completion report, videos &amp; proofs</small></Link>
         <div className="header-menu-divider" />
         {canOperate ? <Link href="/team" aria-current={path === "/team" ? "page" : undefined}>Operator console<small>Approvals, pricing and pool controls</small></Link> : <div className="header-menu-disabled" aria-disabled="true">Operator console<small>{operatorAccess === "checking" ? "Checking wallet access…" : "Requires an operator or Team wallet"}</small></div>}
         <p className="header-network-note"><span />{networkNotice}</p>

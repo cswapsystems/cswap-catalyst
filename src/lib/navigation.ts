@@ -39,6 +39,7 @@ export const navigationSections: Record<string, NavigationSection> = {
     { href: "/protocol", label: "Overview" },
     { href: "/asset-registry", label: "Approved assets" },
     { href: "/vault", label: "Vault activity" },
+    { href: "/catalyst-closeout", label: "Catalyst closeout" },
   ] },
 };
 
