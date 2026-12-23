@@ -4,7 +4,10 @@
 **Catalyst Fund & Challenge:** Fund 13 · `F13: Cardano Use Cases: Product`  
 **Proposal ID:** `1300075`  
 **Milestone:** Milestone 6 (Final Milestone — `Solution Delivery`, `100%` completion)  
-**Closeout Videos:** _[Insert YouTube URLs for Video 1 & Video 2 after voiceover upload]_  
+**Closeout Videos (Self-Hosted on Mainnet App & CloudFront S3):**
+- Interactive Closeout Showcase Page: https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/catalyst-closeout
+- Video 1 — Live Cardano Mainnet Platform Demo (`1080p`, `02:58`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-1-mainnet-demo.webm
+- Video 2 — Smart Contracts, Mainnet Proof & Verification (`1080p`, `01:41`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-2-onchain-and-tests.webm  
 **Completion Date:** 23 December 2026  
 **Open-Source Repository (Apache 2.0):** https://github.com/cswapsystems/cswap-catalyst ([LICENSE](../LICENSE))  
 **Live Cardano Mainnet Application:** https://mainnet.d1g3uigoyq3hsb.amplifyapp.com  
@@ -43,7 +46,7 @@ Every Milestone 6 acceptance criterion and reviewer signoff item has been delive
 | Milestone 6 Requirement / Signoff Item | Status | Direct Verifiable Evidence |
 | --- | :---: | --- |
 | **AC 1:** Final closeout report publicly available | ✅ Complete | [`docs/CATALYST_FINAL_COMPLETION_REPORT.md`](CATALYST_FINAL_COMPLETION_REPORT.md) |
-| **AC 2:** Final closeout video publicly available | ✅ Recorded | 2× 1080p walkthroughs + synced scripts in [`docs/CATALYST_CLOSEOUT_VIDEO_SCRIPTS.md`](CATALYST_CLOSEOUT_VIDEO_SCRIPTS.md) *(YouTube links added at submission)* |
+| **AC 2:** Final closeout video publicly available | ✅ Live | Public page: https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/catalyst-closeout · Direct S3/CloudFront videos: [Video 1](https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-1-mainnet-demo.webm) & [Video 2](https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-2-onchain-and-tests.webm) |
 | **AC 3a:** Public Mainnet RWA Minting (≥ 2 categories) | ✅ Verified | Live `/mint` + S3 CIDv1 store; 4 Mainnet RWA NFTs minted across **Collectibles** (`82bea682…`, `3c16aad8…`) & **Real Estate** (`720f9cec…`, `44b1c71d…`) |
 | **AC 3b:** Public Mainnet Fractionalization (≥ 2 categories) | ✅ Verified | Live `/fractionalize` & `/vault`; 4 Mainnet splits across **Collectibles** (`05d729e3…`, `4427132d…`) & **Real Estate** (`a6abef94…`, `08a63c09…`) |
 | **AC 3c:** Public Mainnet Reverse Fractionalization (≥ 2 categories) | ✅ Verified | Full-burn trustless vault Combine verified on Mainnet for **Collectibles** (`ca52f558…`) **and** **Real Estate** (`22e840ef…`) |

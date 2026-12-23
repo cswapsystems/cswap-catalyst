@@ -9,6 +9,7 @@ export default function PlatformFooter() {
       <Link href="/protocol">Protocol status</Link>
       <Link href="/asset-registry">Approved assets</Link>
       <Link href="/vault">Vault activity</Link>
+      <Link href="/catalyst-closeout">Catalyst closeout</Link>
     </div>
   </footer>;
 }
