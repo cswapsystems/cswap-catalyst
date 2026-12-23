@@ -4,6 +4,14 @@ export type MediaType = "image/png" | "image/jpeg" | "image/webp" | "application
 const BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567";
 export const IPFS_CID_PATTERN = /^(?:Qm[1-9A-HJ-NP-Za-km-z]{44}|b[a-z2-7]{20,120})$/;
 
+// Only the hosted Preprod branch has a provisioned public-origin default.
+export function uploadDefaults(network: "preprod" | "mainnet", branch?: string) {
+  if (network !== "preprod" || branch !== "preprod") return undefined;
+  return {
+    origin: "https://preprod.d1g3uigoyq3hsb.amplifyapp.com",
+  };
+}
+
 export function isIpfsCid(value: string): boolean {
   return IPFS_CID_PATTERN.test(value);
 }
@@ -56,8 +64,15 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_UPLOAD_FIELDS = 6;
 export const MAX_UPLOAD_BYTES = MAX_FILE_BYTES + 16 * 1024;
 
-export function uploadOriginIsAllowed(origin: string | null, requestUrl: string, production: boolean, hostedOrigin: string): boolean {
-  return Boolean(origin && origin === (production ? hostedOrigin : new URL(requestUrl).origin));
+export function uploadOriginIsAllowed(origin: string | null, requestUrl: string, production: boolean, hostedOrigin: string | undefined): boolean {
+  if (!origin) return false;
+  if (!production) return origin === new URL(requestUrl).origin;
+  if (!hostedOrigin) return false;
+  return hostedOrigin
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .includes(origin);
 }
 
 export function isUploadKind(value: unknown): value is UploadKind {
