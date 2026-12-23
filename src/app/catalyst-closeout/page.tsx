@@ -40,9 +40,15 @@ const KEY_PROOFS = [
   },
   {
     category: "Shared Reserve Pool LP",
-    detail: "Add Liquidity (+25 ADA) & Remove Liquidity (-5M LP; 42.22 ADA active)",
+    detail: "Add Liquidity (+25 ADA) & Remove Liquidity (-5M LP; 40M LP active)",
     tx: "c3df3af7fe1400e6a68f0598a3de85f44788ba2c493e2f783d61f1d21b82b7e5",
     secondary: "61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356",
+  },
+  {
+    category: "Instant Sell & Pool Inventory",
+    detail: "Admin Quote (5/8 ADA), Seller Escrow & Batcher Acquisition (live Pool Inventory @ 8 ADA)",
+    tx: "d56f957ef3bdbde1bf26827ae16be249a5992495d8aaf7e935087838332e783b",
+    secondary: "66f2a66032cc64f015817f85276b0fb3ad8ff5592993f9cc584266fc9a081a06",
   },
   {
     category: "DEX AMM Pools & Swap",
@@ -162,7 +168,7 @@ export default function CatalystCloseoutPage() {
             <div className={styles.linkGrid}>
               <Link className={styles.linkTile} href="/marketplace">
                 <strong>Mainnet Marketplace ↗</strong>
-                <span>3 active P2P listings (NFT &amp; fractions)</span>
+                <span>4 active listings (3 P2P + 1 Pool Inventory)</span>
               </Link>
               <Link className={styles.linkTile} href="/dex/pools">
                 <strong>Mainnet DEX Pools ↗</strong>

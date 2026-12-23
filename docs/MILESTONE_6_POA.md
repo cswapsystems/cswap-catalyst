@@ -69,7 +69,11 @@ Thank you to the Milestone Reviewers and Signoff team for the clear guidance on 
 - Live P2P Buy Settlement (`CSWAP-RE-002` for 5 ADA via reference script): https://cardanoscan.io/transaction/05a823956a1d8ea379aedf63f0354838a037dd5275d494e561471840b798d9d7
 - Live P2P Cancel Listing (via reference script): https://cardanoscan.io/transaction/4bbf119713dd8a113325819428082b6a5f441fc280e7f1280e2190546047a08f
 - **Shared Reserve Pool — Add Liquidity (+25 ADA):** https://cardanoscan.io/transaction/c3df3af7fe1400e6a68f0598a3de85f44788ba2c493e2f783d61f1d21b82b7e5
-- **Shared Reserve Pool — Remove Liquidity (-5,000,000 LP; 42.22 ADA & 40M LP active):** https://cardanoscan.io/transaction/61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356
+- **Shared Reserve Pool — Remove Liquidity (-5,000,000 LP; 40M LP active):** https://cardanoscan.io/transaction/61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356
+- **Instant Sell & Live Pool Inventory (Admin Quote → Seller Escrow → Distinct Batcher Acquisition):**
+  - Admin Quote (`CSWAP-RE-002` Buy `5 ADA` / Sell `8 ADA`): https://cardanoscan.io/transaction/d56f957ef3bdbde1bf26827ae16be249a5992495d8aaf7e935087838332e783b
+  - Seller Instant Sell Escrow (`min 5 ADA`): https://cardanoscan.io/transaction/d412fba5e4bd30ba542a8cc3dcd888da523f5974e58f8299ac4f2d8d9213b324
+  - **Batcher Acquisition (live Pool Inventory @ `8 ADA`, `37.22 ADA` pool cash):** https://cardanoscan.io/transaction/66f2a66032cc64f015817f85276b0fb3ad8ff5592993f9cc584266fc9a081a06
 
 #### Live Fraction AMM DEX Pools, Swap, Add Liquidity & Remove Liquidity
 - Live Mainnet Pools Directory: https://catalyst.cswap.fi/dex/pools
