@@ -37,6 +37,14 @@ test("hosted uploads require the configured public origin behind a reverse proxy
   const internalUrl = "http://127.0.0.1:3000/api/asset-files/upload";
   assert.equal(uploadOriginIsAllowed(null, internalUrl, true, "https://app.example.com"), false);
   assert.equal(uploadOriginIsAllowed("https://app.example.com", internalUrl, true, "https://app.example.com"), true);
+  assert.equal(
+    uploadOriginIsAllowed("https://catalyst.cswap.fi", internalUrl, true, "https://catalyst.cswap.fi, https://mainnet.d1g3uigoyq3hsb.amplifyapp.com"),
+    true,
+  );
+  assert.equal(
+    uploadOriginIsAllowed("https://mainnet.d1g3uigoyq3hsb.amplifyapp.com", internalUrl, true, "https://catalyst.cswap.fi, https://mainnet.d1g3uigoyq3hsb.amplifyapp.com"),
+    true,
+  );
   assert.equal(uploadOriginIsAllowed("https://attacker.example", internalUrl, true, "https://app.example.com"), false);
   assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, true, undefined), false);
   assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, false, undefined), true);

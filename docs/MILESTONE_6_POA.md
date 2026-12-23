@@ -15,10 +15,11 @@ Thank you to the Milestone Reviewers and Signoff team for the clear guidance on 
 
 1. **Mainnet Production URLs (replacing legacy `cswap.market` / `cswap.trade`):**  
    As noted in our Statement of Milestones ("exact URLs possibly subject to change") and Milestone 5 discussion, the existing deployed contracts on `cswap.market` and `cswap.trade` are not compatible with the new Plutus V3 RWA smart contracts developed for this proposal. Therefore, the live **Cardano Mainnet** RWA platform is publicly deployed and operating today at our dedicated Mainnet application (with future integration into `cswap.market` / `cswap.trade` planned once legacy migration completes):
-   - **Live Mainnet RWA Marketplace & Shared Reserve Pool:** https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/marketplace and https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/reserves
-   - **Live Mainnet RWA Fraction AMM DEX & Pools:** https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/dex and https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/dex/pools
-   - **Live Mainnet Minting, Fractionalization & Fraction Vault:** https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/mint, https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/fractionalize, and https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/vault
-   - **Live Public Protocol Dashboard & Asset Registry:** https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/protocol and https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/asset-registry
+   - **Live Mainnet RWA Marketplace & Shared Reserve Pool:** https://catalyst.cswap.fi/marketplace and https://catalyst.cswap.fi/reserves
+   - **Live Mainnet RWA Fraction AMM DEX & Pools:** https://catalyst.cswap.fi/dex and https://catalyst.cswap.fi/dex/pools
+   - **Live Mainnet Minting, Fractionalization & Fraction Vault:** https://catalyst.cswap.fi/mint, https://catalyst.cswap.fi/fractionalize, and https://catalyst.cswap.fi/vault
+   - **Live Public Protocol Dashboard & Asset Registry:** https://catalyst.cswap.fi/protocol and https://catalyst.cswap.fi/asset-registry
+   - *(Preprod environment: https://preprod.catalyst.cswap.fi)*
 
 2. **Apache 2.0 Open-Source License Added:**  
    The official **Apache License 2.0** (`LICENSE`) has been added to the root of https://github.com/cswapsystems/cswap-catalyst (`https://github.com/cswapsystems/cswap-catalyst/blob/main/LICENSE`), covering all 17 active Plutus V3 Aiken smart contracts (`contracts/minter`, `contracts/marketplace`, `contracts/dex`), compiled blueprints, and Mainnet manifests.
@@ -33,7 +34,7 @@ Thank you to the Milestone Reviewers and Signoff team for the clear guidance on 
 - **1. Final Closeout Report (Public):**  
   https://github.com/cswapsystems/cswap-catalyst/blob/main/docs/CATALYST_FINAL_COMPLETION_REPORT.md
 - **2. Final Closeout Videos (Public — Self-Hosted on Mainnet App & S3/CloudFront):**  
-  - Interactive Closeout Showcase Page (embedded players + chapter guide + proofs): https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/catalyst-closeout
+  - Interactive Closeout Showcase Page (embedded players + chapter guide + proofs): https://catalyst.cswap.fi/catalyst-closeout
   - Video 1 — Live Cardano Mainnet Platform Demo (`1080p`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-1-mainnet-demo.webm
   - Video 2 — Smart Contracts, Mainnet Proof & Automated Verification (`1080p`): https://d10uvxr85iwg2l.cloudfront.net/assets/closeout/cswap-catalyst-video-2-onchain-and-tests.webm
 - **3. Open-Source Smart Contracts & Plutus V3 Scripts (Apache 2.0):**  
@@ -71,7 +72,7 @@ Thank you to the Milestone Reviewers and Signoff team for the clear guidance on 
 - **Shared Reserve Pool — Remove Liquidity (-5,000,000 LP; 42.22 ADA & 40M LP active):** https://cardanoscan.io/transaction/61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356
 
 #### Live Fraction AMM DEX Pools, Swap, Add Liquidity & Remove Liquidity
-- Live Mainnet Pools Directory: https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/dex/pools
+- Live Mainnet Pools Directory: https://catalyst.cswap.fi/dex/pools
 - Finalize Pool #0 (`CSWAP-WCH-001-F / ADA`): https://cardanoscan.io/transaction/f9e369b5aaec151b5ba088706c120a305e5299823bc282a931ee5c45b0433770
 - Finalize Pool #1 (`CSWAP-RE-001-F / ADA`): https://cardanoscan.io/transaction/28fed1750898d94ce3f489887dcaa11d1cb542156e39402657e1597342278ad9
 - **DEX Swap (`1 ADA → 45 CSWAP-RE-001-F`):** https://cardanoscan.io/transaction/6ed45363e1423ee16ccbd0be65e31d82aa0181a563df8b18d6e8aed6c0ed3806
