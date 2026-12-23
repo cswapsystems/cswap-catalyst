@@ -1,6 +1,10 @@
-# CSWAP Catalyst
+# CSWAP RWA - Catalyst
 
-CSWAP Catalyst is a Cardano application for minting, fractionalizing, listing, and exchanging native assets. Users can choose an installed CIP-30 Cardano browser wallet; transactions are built and signed locally through that wallet, and browser code does not hold signing credentials.
+CSWAP RWA - Catalyst is a Cardano application for minting, fractionalizing, listing, and exchanging real-world assets (RWAs). Users can choose an installed CIP-30 Cardano browser wallet; transactions are built and signed locally through that wallet, and browser code does not hold signing credentials.
+
+## License
+
+The smart contracts, Plutus V3 scripts, and repository contents are open-sourced under the [Apache License 2.0](LICENSE).
 
 ## Product surfaces
 
