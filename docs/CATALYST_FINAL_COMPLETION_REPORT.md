@@ -35,9 +35,9 @@ Every Milestone 6 acceptance criterion and reviewer signoff item has been delive
 - **Open-source Apache 2.0 release:** All **17 active Plutus V3 validators** (`minter`, `marketplace`, `dex`), compiled `plutus.json` blueprints, Mainnet/Preprod manifests, and deployment/verification tooling are publicly released under the **[Apache License 2.0](../LICENSE)** at https://github.com/cswapsystems/cswap-catalyst.
 - **2-category RWA Minting, Fractionalization & Reverse Fractionalization on Mainnet:** Proven live across **two distinct RWA categories** — **Collectibles** (`CSWAP-RWA-001`, `CSWAP-WCH-001`) and **Real Estate** (`CSWAP-RE-001`, `CSWAP-RE-002`) — including full-burn trustless vault redemption for **both** categories with zero administrator override.
 - **Full Mainnet Tradability & Liquidity Pools (Buy, Sell, Add Liquidity, Remove Liquidity):**
-  - **RWA NFT Marketplace & Shared Reserve Pool:** Confirmed live Mainnet P2P **Listing**, **Buy**, and **Cancel** (via on-chain reference scripts), plus **Add Liquidity** (`+25 ADA`) and **Remove Liquidity** (`-5,000,000 LP`) on the Shared Reserve Pool (`42.222223 ADA` active cash, `40,000,000` LP supply).
+  - **RWA NFT Marketplace & Shared Reserve Pool:** Confirmed live Mainnet P2P **Listing**, **Buy**, and **Cancel** (via on-chain reference scripts), **Add Liquidity** (`+25 ADA`) and **Remove Liquidity** (`-5,000,000 LP`), plus full **Instant Sell & Pool Inventory** settlement (Admin on-chain pricing `Buy 5 ADA / Sell 8 ADA`, Seller escrow, and distinct Batcher acquisition minting `CSWAP_INVENTORY` receipt — leaving `37.222223 ADA` cash, `40,000,000` LP supply, and `1` live Pool Inventory listing at `8 ADA`).
   - **Fraction AMM DEX:** Confirmed 3-stage pool bootstrap, **2 live Mainnet AMM liquidity pools** (`CSWAP-WCH-001-F / ADA` and `CSWAP-RE-001-F / ADA`), live **AMM Swap** (`1 ADA → 45 CSWAP-RE-001-F`), **Add Liquidity** (`+2.2 ADA + 91 fractions`), and **Remove Liquidity** (`-7,071 LP`).
-- **27 Confirmed Cardano Mainnet Transactions** verifiable on Cardanoscan and Cexplorer, backed by **`122 / 122` passing automated unit & Plutus V3 emulator tests** and **`19 / 19` rejected on-chain attack simulations** on Preprod.
+- **38 Confirmed Cardano Mainnet Transactions** verifiable on Cardanoscan and Cexplorer, backed by **`122 / 122` passing automated unit & Plutus V3 emulator tests** and **`19 / 19` rejected on-chain attack simulations** on Preprod.
 
 ---
 
@@ -50,7 +50,7 @@ Every Milestone 6 acceptance criterion and reviewer signoff item has been delive
 | **AC 3a:** Public Mainnet RWA Minting (≥ 2 categories) | ✅ Verified | Live `/mint` + S3 CIDv1 store; 4 Mainnet RWA NFTs minted across **Collectibles** (`82bea682…`, `3c16aad8…`) & **Real Estate** (`720f9cec…`, `44b1c71d…`) |
 | **AC 3b:** Public Mainnet Fractionalization (≥ 2 categories) | ✅ Verified | Live `/fractionalize` & `/vault`; 4 Mainnet splits across **Collectibles** (`05d729e3…`, `4427132d…`) & **Real Estate** (`a6abef94…`, `08a63c09…`) |
 | **AC 3c:** Public Mainnet Reverse Fractionalization (≥ 2 categories) | ✅ Verified | Full-burn trustless vault Combine verified on Mainnet for **Collectibles** (`ca52f558…`) **and** **Real Estate** (`22e840ef…`) |
-| **AC 3d:** Mainnet Tradability — RWA NFTs & Fractions (Buy/Sell + Add/Remove Liquidity) | ✅ Verified | Marketplace P2P List (`52b10e59…`, `f700a3af…`), Buy (`05a82395…`), Cancel (`4bbf1197…`); Shared Reserve Pool **Add** (`c3df3af7…`) & **Remove** (`61d5176e…`) Liquidity; DEX **2 Live Pools** (`f9e369b5…`, `28fed175…`), **Swap** (`6ed45363…`), **Add** (`c7ff9173…`) & **Remove** (`ba76cff1…`) Liquidity |
+| **AC 3d:** Mainnet Tradability — RWA NFTs & Fractions (Buy/Sell + Add/Remove Liquidity) | ✅ Verified | Marketplace P2P List (`52b10e59…`, `f700a3af…`), Buy (`05a82395…`), Cancel (`4bbf1197…`); Shared Reserve Pool **Add** (`c3df3af7…`) & **Remove** (`61d5176e…`) Liquidity, Admin Quote (`d56f957e…`), Instant Sell Escrow (`d412fba5…`) & **Batcher Acquisition** (`66f2a660…`, live Pool Inventory @ `8 ADA`); DEX **2 Live Pools** (`f9e369b5…`, `28fed175…`), **Swap** (`6ed45363…`), **Add** (`c7ff9173…`) & **Remove** (`ba76cff1…`) Liquidity |
 | **AC 4 & Signoff #2:** Open-source smart contracts & Plutus scripts under **Apache 2.0** | ✅ Verified | [`LICENSE`](../LICENSE) (Apache 2.0) + 17 Plutus V3 validators in `contracts/{minter,marketplace,dex}` |
 | **Signoff #1:** Upfront explanation of Mainnet URLs vs `cswap.market` / `cswap.trade` | ✅ Included | Dedicated upfront section in this report and [`docs/MILESTONE_6_POA.md`](MILESTONE_6_POA.md) |
 | **Signoff #3:** Show liquidity pool Add/Remove working for RWA NFTs as well as DEX | ✅ Verified | Shared Reserve Pool Add (`c3df3af7…`) & Remove (`61d5176e…`) + DEX Pool Add (`c7ff9173…`) & Remove (`ba76cff1…`) |
@@ -113,7 +113,7 @@ Committed manifests: [`marketplace-deployment.mainnet.json`](../marketplace-depl
 
 ---
 
-## 5. Complete Mainnet Transaction Proof Ledger (27 Confirmed Transactions)
+## 5. Complete Mainnet Transaction Proof Ledger (38 Confirmed Transactions)
 
 ### A. Contract Deployment & Reference Scripts (6 Transactions)
 | # | Step | Confirmed Mainnet Tx Hash |
@@ -139,27 +139,30 @@ Committed manifests: [`marketplace-deployment.mainnet.json`](../marketplace-depl
 | 15 | **Real Estate — Fractionalize (Split #2)** | Locked `CSWAP-RE-002` in vault; minted `1,000` `CSWAP-RE-002-F` | [`08a63c09...532397`](https://cardanoscan.io/transaction/08a63c09463edba38ff7534485a218f18c0bb30d3b59677594387d3731532397) |
 | 16 | **Real Estate — Reverse Fractionalize (Combine)** | Burned `1,000/1,000` `CSWAP-RE-002-F`; unlocked `CSWAP-RE-002` (0 Admin sig) | [`22e840ef...d5f80c`](https://cardanoscan.io/transaction/22e840ef7c6d1a1755f6b2b5b536d0a6ea637ee9b139125941f5aa8526d5f80c) |
 
-### C. Marketplace P2P Trading, Shared Reserve Pool Liquidity & Asset Registry (10 Transactions)
+### C. Marketplace P2P Trading, Instant Sell / Pool Inventory, Shared Reserve Pool LP & Registry (14 Transactions)
 | # | Operation | Result | Confirmed Mainnet Tx Hash |
 | :---: | --- | --- | --- |
 | 17 | **Marketplace — P2P Direct Listing** | Listed `CSWAP-RWA-001` (`100 ADA` ask) | [`7a9d85ec...d9cc86`](https://cardanoscan.io/transaction/7a9d85ec16cee47b4367d21f8e86ecaf156815ba786c72247c72791ca7d9cc86) |
 | 18 | **Marketplace — P2P Cancel Listing** | Cancelled via live Mainnet reference script; NFT + deposit returned | [`4bbf1197...47a08f`](https://cardanoscan.io/transaction/4bbf119713dd8a113325819428082b6a5f441fc280e7f1280e2190546047a08f) |
-| 19 | **Marketplace — Live Catalog (3 Active Listings)** | `1` `CSWAP-RWA-001` (`125 ADA`), `250` `CSWAP-RE-001-F` (`50 ADA`), `200` `CSWAP-WCH-001-F` (`40 ADA`) | [`52b10e59...e5a6ee`](https://cardanoscan.io/transaction/52b10e596bf166e15afa82057713f69cc5887d7230b5576ff71efd2b78e5a6ee) |
+| 19 | **Marketplace — Live Catalog (3 Active P2P Listings)** | `1` `CSWAP-RWA-001` (`125 ADA`), `250` `CSWAP-RE-001-F` (`50 ADA`), `200` `CSWAP-WCH-001-F` (`40 ADA`) | [`52b10e59...e5a6ee`](https://cardanoscan.io/transaction/52b10e596bf166e15afa82057713f69cc5887d7230b5576ff71efd2b78e5a6ee) |
 | 20 | **Marketplace — P2P Direct Listing (for Buy test)** | Listed `CSWAP-RE-002` at `5 ADA` | [`f700a3af...f0f66e`](https://cardanoscan.io/transaction/f700a3af0324814a66d53e61b3bcadf1b51e8f7196f1e3c8542dfc804cf0f66e) |
 | 21 | **Marketplace — P2P Direct Buy Settlement** | Live Mainnet purchase of `CSWAP-RE-002` for `5 ADA` via reference script + tagged payout | [`05a82395...98d9d7`](https://cardanoscan.io/transaction/05a823956a1d8ea379aedf63f0354838a037dd5275d494e561471840b798d9d7) |
 | 22 | **Shared Reserve Pool — Add Liquidity** | Deposited `+25 ADA` (`45 ADA` cash, `45,000,000` LP minted) | [`c3df3af7...82b7e5`](https://cardanoscan.io/transaction/c3df3af7fe1400e6a68f0598a3de85f44788ba2c493e2f783d61f1d21b82b7e5) |
-| 23 | **Shared Reserve Pool — Remove Liquidity** | Burned `5,000,000` LP; withdrew `2.777777 ADA` (`42.222223 ADA` & `40M` LP remain active) | [`61d5176e...8cb356`](https://cardanoscan.io/transaction/61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356) |
-| 24 | **Asset Registry Approvals (`v1` → `v3`)** | Registered `CSWAP-RWA-001` (`v1`), `CSWAP-RE-001-F` (`v2`), `CSWAP-WCH-001-F` (`v3`) | [`8d7b1eaf`](https://cardanoscan.io/transaction/8d7b1eaf2047d08be3a6714ee827715238c149adb870cce2ba8c1e772e812037) · [`f074c421`](https://cardanoscan.io/transaction/f074c4218d6146c69fc3d422eaaf790d810b9ac3518d3e800f0451d272f618fa) · [`ff83537f`](https://cardanoscan.io/transaction/ff83537f2d69e2b6162705d089a63b3853c5147db4c9f380710eb7a229ef33b0) |
+| 23 | **Shared Reserve Pool — Remove Liquidity** | Burned `5,000,000` LP; withdrew `2.777777 ADA` (`42.222223 ADA` & `40M` LP active) | [`61d5176e...8cb356`](https://cardanoscan.io/transaction/61d5176eca04288407d91557370ed9a31bd4c8cb19dfff8991455ce1f88cb356) |
+| 24 | **Asset Registry Approvals (`v1` → `v4`)** | Registered `CSWAP-RWA-001`, `CSWAP-RE-001-F`, `CSWAP-WCH-001-F`, `CSWAP-RE-002` | [`8d7b1eaf`](https://cardanoscan.io/transaction/8d7b1eaf2047d08be3a6714ee827715238c149adb870cce2ba8c1e772e812037) · [`f074c421`](https://cardanoscan.io/transaction/f074c4218d6146c69fc3d422eaaf790d810b9ac3518d3e800f0451d272f618fa) · [`ff83537f`](https://cardanoscan.io/transaction/ff83537f2d69e2b6162705d089a63b3853c5147db4c9f380710eb7a229ef33b0) · [`83aa66c1`](https://cardanoscan.io/transaction/83aa66c127610318e764e724fa9aa501d2c3c596149e6ce724de6ccd4d44d579) |
+| 25 | **Shared Reserve Pool — Admin Pricing** | Admin posted approved on-chain quote for `CSWAP-RE-002` (`Buy 5 ADA / Sell 8 ADA`) | [`d56f957e...2e783b`](https://cardanoscan.io/transaction/d56f957ef3bdbde1bf26827ae16be249a5992495d8aaf7e935087838332e783b) |
+| 26 | **Marketplace — Seller Instant Sell Escrow** | Seller submitted `CSWAP-RE-002` Instant Sell order (`min payout 5 ADA`) | [`d412fba5...13b324`](https://cardanoscan.io/transaction/d412fba5e4bd30ba542a8cc3dcd888da523f5974e58f8299ac4f2d8d9213b324) |
+| 27 | **Shared Reserve Pool — Batcher Acquisition** | Distinct Batcher filled Instant Sell (`5 ADA` paid to seller); `CSWAP-RE-002` live as **Pool Inventory @ `8 ADA`** (`37.22 ADA` cash, `1` inventory item) | [`66f2a660...81a06`](https://cardanoscan.io/transaction/66f2a66032cc64f015817f85276b0fb3ad8ff5592993f9cc584266fc9a081a06) |
 
 ### D. Fraction AMM DEX Bootstrap, Live Pools, Swap, Add Liquidity & Remove Liquidity (8 Transactions)
 | # | Operation | Result | Confirmed Mainnet Tx Hash |
 | :---: | --- | --- | --- |
-| 25 | **DEX Bootstrap Stage 1 (Open 2 Offers)** | Opened 2 self-funded bootstrap offers (`500` fractions each, `10 ADA` quote target) | [`69562d4c...25c15f`](https://cardanoscan.io/transaction/69562d4ce2c4856336d3c9a914cb1c1309294ef429365bd03110c1513425c15f) |
-| 26 | **DEX Bootstrap Stage 2 (Fund 2 Offers)** | Funded `CSWAP-RE-001-F / ADA` & `CSWAP-WCH-001-F / ADA` (`500` fractions + `10 ADA` each) | [`b582de9b`](https://cardanoscan.io/transaction/b582de9bacc78f1d73a734c5ab9b516f12ce707e4a1a763f9fd21869f9f06901) · [`81a86292`](https://cardanoscan.io/transaction/81a86292924b0193106b542cfe48f7733014cc15e884065108720b0966e60c4e) |
-| 27 | **DEX Bootstrap Stage 3 (Finalize 2 Pools)** | Launched live **Pool #0 (`CSWAP-WCH-001-F / ADA`)** & **Pool #1 (`CSWAP-RE-001-F / ADA`)** | [`f9e369b5`](https://cardanoscan.io/transaction/f9e369b5aaec151b5ba088706c120a305e5299823bc282a931ee5c45b0433770) · [`28fed175`](https://cardanoscan.io/transaction/28fed1750898d94ce3f489887dcaa11d1cb542156e39402657e1597342278ad9) |
-| 28 | **DEX AMM — Live Swap** | Swapped `1.000000 ADA` → `45` `CSWAP-RE-001-F` (`0.3%` fee; Pool `#1` → `11 ADA / 455`) | [`6ed45363...ed3806`](https://cardanoscan.io/transaction/6ed45363e1423ee16ccbd0be65e31d82aa0181a563df8b18d6e8aed6c0ed3806) |
-| 29 | **DEX AMM — Add Liquidity** | Added `+2.200000 ADA` + `91` `CSWAP-RE-001-F` → minted `14,142` LP (`13.2 ADA / 546`) | [`c7ff9173...23ea9d`](https://cardanoscan.io/transaction/c7ff91733cef75a82b0123d4bc340a166dcf052930c790eb265fee38b723ea9d) |
-| 30 | **DEX AMM — Remove Liquidity** | Burned `7,071` LP → withdrew `1.100000 ADA` + `45` `CSWAP-RE-001-F` (`12.1 ADA / 501` active) | [`ba76cff1...ad17b0`](https://cardanoscan.io/transaction/ba76cff10ece1c9882e18b7c00aa60e7b8a720ecaaa2e6215b40b3f7e0ad17b0) |
+| 28 | **DEX Bootstrap Stage 1 (Open 2 Offers)** | Opened 2 self-funded bootstrap offers (`500` fractions each, `10 ADA` quote target) | [`69562d4c...25c15f`](https://cardanoscan.io/transaction/69562d4ce2c4856336d3c9a914cb1c1309294ef429365bd03110c1513425c15f) |
+| 29 | **DEX Bootstrap Stage 2 (Fund 2 Offers)** | Funded `CSWAP-RE-001-F / ADA` & `CSWAP-WCH-001-F / ADA` (`500` fractions + `10 ADA` each) | [`b582de9b`](https://cardanoscan.io/transaction/b582de9bacc78f1d73a734c5ab9b516f12ce707e4a1a763f9fd21869f9f06901) · [`81a86292`](https://cardanoscan.io/transaction/81a86292924b0193106b542cfe48f7733014cc15e884065108720b0966e60c4e) |
+| 30 | **DEX Bootstrap Stage 3 (Finalize 2 Pools)** | Launched live **Pool #0 (`CSWAP-WCH-001-F / ADA`)** & **Pool #1 (`CSWAP-RE-001-F / ADA`)** | [`f9e369b5`](https://cardanoscan.io/transaction/f9e369b5aaec151b5ba088706c120a305e5299823bc282a931ee5c45b0433770) · [`28fed175`](https://cardanoscan.io/transaction/28fed1750898d94ce3f489887dcaa11d1cb542156e39402657e1597342278ad9) |
+| 31 | **DEX AMM — Live Swap** | Swapped `1.000000 ADA` → `45` `CSWAP-RE-001-F` (`0.3%` fee; Pool `#1` → `11 ADA / 455`) | [`6ed45363...ed3806`](https://cardanoscan.io/transaction/6ed45363e1423ee16ccbd0be65e31d82aa0181a563df8b18d6e8aed6c0ed3806) |
+| 32 | **DEX AMM — Add Liquidity** | Added `+2.200000 ADA` + `91` `CSWAP-RE-001-F` → minted `14,142` LP (`13.2 ADA / 546`) | [`c7ff9173...23ea9d`](https://cardanoscan.io/transaction/c7ff91733cef75a82b0123d4bc340a166dcf052930c790eb265fee38b723ea9d) |
+| 33 | **DEX AMM — Remove Liquidity** | Burned `7,071` LP → withdrew `1.100000 ADA` + `45` `CSWAP-RE-001-F` (`12.1 ADA / 501` active) | [`ba76cff1...ad17b0`](https://cardanoscan.io/transaction/ba76cff10ece1c9882e18b7c00aa60e7b8a720ecaaa2e6215b40b3f7e0ad17b0) |
 
 ---
 
