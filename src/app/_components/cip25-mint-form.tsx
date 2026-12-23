@@ -31,7 +31,8 @@ async function uploadAssetFile(file: File, kind: UploadKind, lucid: LucidEvoluti
   if (file.size === 0 || file.size > 5 * 1024 * 1024) throw new Error("Each public file must be between 1 byte and 5 MB.");
   await assertWalletSession(lucid, address);
   const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())), byte => byte.toString(16).padStart(2, "0")).join("");
-  const expires = Date.now() + 5 * 60_000;
+  // Keep a 60s buffer under the server's 5-minute ceiling so small client/server clock skew never fails upload auth.
+  const expires = Date.now() + 4 * 60_000;
   const signed = await lucid.wallet().signMessage(address, uploadAuthorizationPayload(chain, window.location.origin, address, kind, sha256, expires));
   await assertWalletSession(lucid, address);
   const body = new FormData();
