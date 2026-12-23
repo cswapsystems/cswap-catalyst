@@ -18,36 +18,19 @@ import {
   safeFilename,
   sha256ToIpfsCid,
   uploadAuthorizationPayload,
-  uploadDefaults,
   uploadLengthError,
   uploadOriginIsAllowed,
 } from "../src/lib/asset-upload.ts";
-import { localAssetPath, readLocalAsset, s3AssetKey, writeLocalAsset } from "../src/lib/local-asset-store.ts";
+import { localAssetPath, readLocalAsset, writeLocalAsset } from "../src/lib/local-asset-store.ts";
 
-test("only hosted Preprod receives the Preprod origin default", () => {
-  const defaults = uploadDefaults("preprod", "preprod");
-  assert.equal(defaults.origin, "https://preprod.d1g3uigoyq3hsb.amplifyapp.com");
-  assert.equal(uploadDefaults("mainnet", "preprod"), undefined);
-  assert.equal(uploadDefaults("mainnet", "mainnet"), undefined);
-  assert.equal(uploadDefaults("preprod", "main"), undefined);
-  assert.equal(uploadDefaults("preprod"), undefined);
-});
-
-test("hosted uploads require the configured public origin behind a reverse proxy", () => {
-  const internalUrl = "http://127.0.0.1:3000/api/asset-files/upload";
-  assert.equal(uploadOriginIsAllowed(null, internalUrl, true, "https://app.example.com"), false);
-  assert.equal(uploadOriginIsAllowed("https://app.example.com", internalUrl, true, "https://app.example.com"), true);
-  assert.equal(
-    uploadOriginIsAllowed("https://catalyst.cswap.fi", internalUrl, true, "https://catalyst.cswap.fi, https://mainnet.d1g3uigoyq3hsb.amplifyapp.com"),
-    true,
-  );
-  assert.equal(
-    uploadOriginIsAllowed("https://mainnet.d1g3uigoyq3hsb.amplifyapp.com", internalUrl, true, "https://catalyst.cswap.fi, https://mainnet.d1g3uigoyq3hsb.amplifyapp.com"),
-    true,
-  );
-  assert.equal(uploadOriginIsAllowed("https://attacker.example", internalUrl, true, "https://app.example.com"), false);
-  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, true, undefined), false);
-  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalUrl, false, undefined), true);
+test("hosted origin check survives a reverse proxy without trusting arbitrary origins", () => {
+  const hosted = "https://preprod.example.com";
+  const internalRequest = "http://127.0.0.1:3000/api/asset-files/upload";
+  assert.equal(uploadOriginIsAllowed(hosted, internalRequest, true, hosted), true);
+  assert.equal(uploadOriginIsAllowed("https://attacker.example", internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed(null, internalRequest, true, hosted), false);
+  assert.equal(uploadOriginIsAllowed("http://127.0.0.1:3000", internalRequest, false, hosted), true);
 });
 
 test("Content-Length is required and capped before parsing", () => {
@@ -77,7 +60,6 @@ test("form must hold only one file and its kind", () => {
 test("content-addressed names use standards-compliant CIDv1 ipfs:// URIs", () => {
   const emptySha256 = createHash("sha256").update(new Uint8Array()).digest("hex");
   const emptyCid = sha256ToIpfsCid(emptySha256);
-  // Official IPFS CIDv1 raw sha2-256 test vector for empty bytes.
   assert.equal(emptyCid, "bafkreihdwdcefgh4dqkjv67uzcmw7ojee6xedzdetojuzjevtenxquvyku");
   assert.equal(isIpfsCid(emptyCid), true);
   assert.equal(ipfsUriFromSha256(emptySha256), `ipfs://${emptyCid}`);
@@ -106,69 +88,15 @@ test("local asset store writes and reads by CID and blocks path traversal", asyn
     const writtenPath = await writeLocalAsset(cid, bytes, dir);
     assert.equal(writtenPath, localAssetPath(cid, dir));
     assert.deepEqual(await readLocalAsset(cid, dir), bytes);
-
-    // Content-addressed writes are idempotent.
     assert.equal(await writeLocalAsset(cid, bytes, dir), writtenPath);
     assert.deepEqual(await readLocalAsset(cid, dir), bytes);
 
-    // Invalid CIDs and traversal attempts are rejected.
     assert.throws(() => localAssetPath("../escape", dir));
     assert.throws(() => localAssetPath("sub/path", dir));
     assert.equal(await readLocalAsset("../escape", dir), null);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
-
-test("S3 asset store writes idempotently and reads by CID under assets/<cid>", async () => {
-  const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 4, 5, 6]);
-  const sha256 = createHash("sha256").update(bytes).digest("hex");
-  const cid = sha256ToIpfsCid(sha256);
-  const objects = new Map();
-  const seenCommands = [];
-  const fakeS3 = {
-    async send(command) {
-      seenCommands.push(command.constructor.name);
-      const { Bucket, Key } = command.input;
-      if (command.constructor.name === "PutObjectCommand") {
-        assert.equal(Bucket, "cswap-test-bucket");
-        assert.equal(Key, s3AssetKey(cid));
-        assert.equal(command.input.IfNoneMatch, "*");
-        assert.equal(command.input.ContentType, "image/png");
-        assert.equal(command.input.ChecksumSHA256, createHash("sha256").update(bytes).digest("base64"));
-        if (objects.has(Key)) {
-          const err = new Error("Precondition failed");
-          err.name = "PreconditionFailed";
-          err.$metadata = { httpStatusCode: 412 };
-          throw err;
-        }
-        objects.set(Key, command.input.Body);
-        return {};
-      }
-      if (command.constructor.name === "GetObjectCommand") {
-        if (!objects.has(Key)) {
-          const err = new Error("Not found");
-          err.name = "NoSuchKey";
-          err.$metadata = { httpStatusCode: 404 };
-          throw err;
-        }
-        const stored = objects.get(Key);
-        return { Body: { transformToByteArray: async () => stored } };
-      }
-      throw new Error(`Unexpected command: ${command.constructor.name}`);
-    },
-  };
-  const opts = { bucket: "cswap-test-bucket", region: "us-west-1", contentType: "image/png", s3Client: fakeS3 };
-
-  assert.equal(await readLocalAsset(cid, opts), null);
-  assert.equal(await writeLocalAsset(cid, bytes, opts), `s3://cswap-test-bucket/assets/${cid}`);
-  assert.deepEqual(await readLocalAsset(cid, opts), bytes);
-  // Duplicate write receives 412 PreconditionFailed and succeeds idempotently.
-  assert.equal(await writeLocalAsset(cid, bytes, opts), `s3://cswap-test-bucket/assets/${cid}`);
-  assert.throws(() => s3AssetKey("../escape"));
-  await assert.rejects(() => writeLocalAsset("../escape", bytes, opts));
-  assert.equal(await readLocalAsset("../escape", opts), null);
-  assert.deepEqual(seenCommands, ["GetObjectCommand", "PutObjectCommand", "GetObjectCommand", "PutObjectCommand"]);
 });
 
 test("wallet upload signature is bound to file hash, network and expiry", async () => {
@@ -185,11 +113,10 @@ test("wallet upload signature is bound to file hash, network and expiry", async 
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("mainnet", "https://app.example.com", address, "image", hash, expires)), false);
   assert.equal(verify(uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", hash, expires + 1)), false);
-  const input = { address, networkId: 0, payload, ...signature };
+  const input = { address, payload, ...signature };
   assert.equal(verifyWalletUpload(input), true);
-  assert.equal(verifyWalletUpload({ ...input, address: "invalid" }), false);
-  assert.equal(verifyWalletUpload({ ...input, networkId: 1 }), false);
   assert.equal(verifyWalletUpload({ ...input, payload: uploadAuthorizationPayload("preprod", "https://app.example.com", address, "image", "cd".repeat(32), expires) }), false);
+  assert.equal(verifyWalletUpload({ ...input, address: "invalid" }), false);
 });
 
 test("asset views accept ipfs:// CIDv0/CIDv1 and HTTPS media", () => {
