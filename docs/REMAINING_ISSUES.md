@@ -1,11 +1,11 @@
 # Remaining issues
 
-Recorded: 2026-09-25. Updated after the hardened Preprod redeployments recorded in
-[PREPROD_REDEPLOYMENT_2026-09-25.md](PREPROD_REDEPLOYMENT_2026-09-25.md) (`6f5cc94`).
+Recorded: 2026-09-25 (updated through the Cardano Mainnet launch recorded in
+[CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md)).
 
-This picks up from [DEVELOPER_HANDOFF_REVIEW.md](DEVELOPER_HANDOFF_REVIEW.md)
-(findings R01–R11) and the follow-up review and fix work in `a2d0d2e` and
-`58527a9`. Items fixed in those commits are summarised at the end for context.
+This tracks remaining post-launch engineering work and summarizes the Preprod
+adversarial attack-rejection results (`6/6` Marketplace and `13/13` DEX attacks
+rejected) from the hardened contract rollouts.
 
 ## 1. Deployment status
 

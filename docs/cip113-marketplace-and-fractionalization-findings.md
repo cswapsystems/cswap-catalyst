@@ -10,7 +10,7 @@ This has three direct consequences:
 2. A marketplace must hold CIP-113 assets at a PLB address owned by a marketplace stake validator.
 3. Marketplace orders, prices, and loan offers should normally live in separate marketplace state UTxOs, not in the CIP-113 registry.
 
-The analysis is based on the checked-out CIP-113 implementation at `/home/franklin/CSwap/cip113-programmable-tokens`. The Aiken source and generated `plutus.json` should be treated as authoritative where prose documentation differs from the current contract surface.
+The analysis is based on the reference CIP-113 implementation (`cip113-programmable-tokens`). The Aiken source and generated `plutus.json` should be treated as authoritative where prose documentation differs from the current contract surface.
 
 ## 1. CIP-113 custody model
 
@@ -370,5 +370,5 @@ Pure mint transactions can be validated by the issuance path. Transactions that 
 - Registry node type: `lib/registry_node.ak`
 - Shared redeemers: `lib/types.ak`
 - PLB output shape: `lib/assets.ak`
-- Existing non-CIP-113 vault: `/home/franklin/CSwap/aiken-ebecca/validators/vault.ak`
-- Existing standalone fraction policy: `/home/franklin/CSwap/aiken-ebecca/validators/ft_policy.ak`
+- Existing non-CIP-113 vault: `contracts/minter/validators/vault.ak`
+- Existing standalone fraction policy: `contracts/minter/validators/ft_policy.ak`

@@ -1,6 +1,6 @@
 # UI regression checks
 
-These checks cover navigation, route organization, operator access and wallet interaction. The [developer review](DEVELOPER_HANDOFF_REVIEW.md) is a historical baseline; use the [2026-09-25 redeployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) for subsequent fixes and validation. Passing these checks does not certify production readiness.
+These checks cover navigation, route organization, operator access and wallet interaction. See [CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md) and [REMAINING_ISSUES.md](REMAINING_ISSUES.md) for recorded test and Mainnet verification results. Passing these checks does not replace an independent third-party security audit.
 
 ## Repeatable local checks
 

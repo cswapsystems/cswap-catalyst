@@ -1,6 +1,6 @@
 # Shared-pool Marketplace operations
 
-This guide implements [the contracts handover](MARKETPLACE_UI_HANDOVER.md). It supersedes the earlier ten-field pool / separate request workflow. The legacy oracle/USDM runbook is not this deployment.
+This guide covers the 14-field shared quote pool and orderbook settlement workflow implemented by `contracts/marketplace`. It supersedes the earlier ten-field pool / separate request workflow. The legacy oracle/USDM runbook is not this deployment.
 
 ## Deployment gate
 
@@ -26,9 +26,9 @@ The current request-enabled registry was reused unchanged. Any future replacemen
 
 The Operator Console menu, `/registry`, and every `/team/...` route require an eligible connected operator/Team wallet, including the configured registry issuer. Account changes/disconnection revoke UI access. This is a navigation guard; transaction validators and API signature checks remain the authorization boundary. Owners create, view, and cancel their pending registry requests from Portfolio → Asset support (`/portfolio/asset-requests`).
 
-### Verified fresh Preprod deployment
+### Verified deployment records
 
-Current bootstrap transaction (2026-09-25): `4c73fe171272e18b84eb1ed2b760652cf210c83e92d61adc5cc04cb703aebfdb`. Exact identities and all four confirmed reference outputs are in `marketplace-deployment.preprod.json`; see the [deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) for DEX and acceptance results.
+Mainnet bootstrap transaction (`2026-12-22`): `aa18e880a5cf52e5709e25718d5b8d686ae6100daeda150bb5fb0424d85b20db` (exact Mainnet identities, 4 reference scripts, and verified lifecycle transactions are recorded in [marketplace-deployment.mainnet.json](../marketplace-deployment.mainnet.json) and [CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md)). Preprod identities and superseded history remain in [marketplace-deployment.preprod.json](../marketplace-deployment.preprod.json).
 
 Post-deployment checks found 20 tADA cash/protected reserve, zero LP supply, no posted prices, and four matching reference scripts. The current registry was reused unchanged (one approved asset). The immediately superseded pool still held 20 tADA; still older deployments remain in `supersedes`. No listings, LP balances or old requests were migrated. Current reference-script deposits total 90.026450 tADA at the Team-controlled native-script address. These are deployment-time observations, not a live balance feed.
 
