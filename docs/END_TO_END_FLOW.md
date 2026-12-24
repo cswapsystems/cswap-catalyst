@@ -2,7 +2,7 @@
 
 This is the end-to-end Preprod flow for original RWA minting, fractional ownership, asset-registry admission, shared-pool liquidity, Instant Sell, direct listings, pool-owned inventory, and the separate three-party FT DEX bootstrap.
 
-Current deployment identities are in the [Marketplace](../marketplace-deployment.preprod.json) and [DEX](../dex-deployment.preprod.json) manifests; the [2026-09-25 report](PREPROD_REDEPLOYMENT_2026-09-25.md) is historical. Diagrams describe protocol flows, not live balances or proof of hosted publication. Indexer deployment is deferred.
+Current deployment identities are recorded in [marketplace-deployment.mainnet.json](../marketplace-deployment.mainnet.json), [dex-deployment.mainnet.json](../dex-deployment.mainnet.json), [marketplace-deployment.preprod.json](../marketplace-deployment.preprod.json), and [dex-deployment.preprod.json](../dex-deployment.preprod.json). Diagrams describe protocol flows, not live balances or proof of hosted publication. Indexer deployment is deferred.
 
 ## Legend
 

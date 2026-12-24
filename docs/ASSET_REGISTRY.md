@@ -60,7 +60,7 @@ The request is an intake record, not proof of mint provenance, legal
 ownership, compliance, or suitability. The Team UI verifies supported
 original-NFT mint provenance before approval as an operational control.
 
-Adding requests changed the earlier basic registry script hash; a deployed legacy registry cannot be upgraded in place. The current Preprod manifest already contains a request-enabled registry, reused unchanged in the [2026-09-25 deployment](PREPROD_REDEPLOYMENT_2026-09-25.md). Do not create another registry as a routine setup step.
+Adding requests changed the earlier basic registry script hash; a deployed legacy registry cannot be upgraded in place. Both committed manifests (`marketplace-deployment.mainnet.json` and `marketplace-deployment.preprod.json`) already include request-enabled registries. Do not create another registry as a routine setup step.
 
 ## Mint origin versus approval
 

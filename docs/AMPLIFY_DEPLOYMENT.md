@@ -1,76 +1,58 @@
 # Amplify Hosting deployment
 
-## Current target and verification boundary
+## Hosting targets and branches
 
-The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The app is hosted in AWS region `us-west-1` (configured under CLI profile `cswap-catalyst`). Its `preprod` branch has automatic builds enabled; its `mainnet` branch does not. Check current settings before each deployment.
+CSWAP RWA - Catalyst runs on AWS Amplify Hosting (Next.js 15.5.29 SSR, `us-west-1`, CLI profile `cswap-catalyst`, app `d1g3uigoyq3hsb`):
 
-Older instructions naming profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
+| Git Branch | Network | Primary URL | Amplify Mirror | Auto-build |
+| --- | --- | --- | --- | :---: |
+| `mainnet` | Cardano Mainnet | https://catalyst.cswap.fi | https://mainnet.d1g3uigoyq3hsb.amplifyapp.com | Enabled |
+| `preprod` | Cardano Preprod | https://preprod.catalyst.cswap.fi | https://preprod.d1g3uigoyq3hsb.amplifyapp.com | Enabled |
+| `main` | Development | — | — | Not hosted |
 
-The repository pins Next.js 15.5.29. `next.config.ts` enables asynchronous WebAssembly for Lucid, and `amplify.yml` builds the `.next` SSR artifact. Confirm the target app is configured for Next.js SSR; do not infer its live settings from this repository.
+Develop on `main`, verify locally, then merge `main` into `mainnet` or `preprod` for release. `next.config.ts` enables asynchronous WebAssembly for Lucid Evolution, and `amplify.yml` builds the `.next` SSR artifact.
 
 ## Runtime configuration
 
-The canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) lists
-the hosted values, their visibility, and secret-handling rules. For Preprod,
-configure `NEXT_PUBLIC_CARDANO_NETWORK=preprod`, a server-side
-`BLOCKFROST_API_URL=https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`,
-and the matching Demeter port key in `BLOCKFROST_PROJECT_ID`. The hosted Preprod branch has defaults for signed uploads.
-`ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, `ASSET_FILES_PUBLIC_BASE_URL`, and `ASSET_FILES_ALLOWED_ORIGIN`
-override those defaults. Amplify passes `AWS_BRANCH` to the server to scope them to Preprod. Set the chain URL and key together on the `preprod`
-branch, preserving its other environment variables. Never place the key in
-the URL or a `NEXT_PUBLIC_` variable.
+See the canonical [environment-variable reference](ENVIRONMENT_VARIABLES.md) for all hosted variables, visibility rules, and secret-handling boundaries.
 
-Marketplace Instant Sell prices are stored in the on-chain shared pool. The separate S3 operator price book has been removed; no `PRICE_BOOK_BUCKET` or `PRICE_BOOK_KEY` is needed.
+For **each hosted branch** (`mainnet` and `preprod`), set branch-scoped environment variables (never rely on shared app-level chain secrets):
 
-The buildspec copies only the application variables listed in the canonical
-reference into `.env.production` for SSR. Never upload `CARDANO_WALLET_SEED`,
-signing keys or deployment journals. Browser wallets sign application
-transactions; deployment credentials stay local.
+- `NEXT_PUBLIC_CARDANO_NETWORK` — `mainnet` on `mainnet`, `preprod` on `preprod`
+- `BLOCKFROST_API_URL` — network-matched Demeter Blockfrost URL including `/api/v0`
+- `BLOCKFROST_PROJECT_ID` — server-only Demeter port key (never `NEXT_PUBLIC_`)
+- `ASSET_FILES_BUCKET` & `ASSET_FILES_REGION` — private S3 bucket and AWS region for durable CIDv1 RWA uploads (`assets/<cid>`)
+- `ASSET_FILES_ALLOWED_ORIGIN` — exact allowed public origin(s), comma-separated, no trailing slashes (e.g. `https://catalyst.cswap.fi,https://mainnet.d1g3uigoyq3hsb.amplifyapp.com`)
+- `NEXT_PUBLIC_USDCX_UNIT` *(optional)* — default USDCx unit for DEX bootstrap offers
 
-Indexer deployment is explicitly deferred. The frontend does not currently
-consume its API, so do not configure historical API URLs; follow
-[the deferred indexer runbook](OFFCHAIN_DEPLOYMENT.md) when that work resumes.
+### S3 Compute Role (`infra/asset-metadata/template.yaml`)
+
+Attach the branch-scoped Amplify Compute Role (`UploadComputeRole`) granting `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::<bucket>/assets/*`. Because Amplify SSR Lambdas have ephemeral `/tmp`, `ASSET_FILES_BUCKET` is required for durable RWA media/evidence storage on Amplify.
+
+`amplify.yml` copies only the allowlisted application variables into `.env.production` for SSR. Never upload `CARDANO_WALLET_SEED`, signing keys, or deployment journals to Amplify; browser wallets sign all user and operator transactions.
+
+Marketplace Instant Sell prices live on-chain in the shared reserve pool (the legacy S3 price-book service has been removed). Off-chain indexer deployment remains deferred; see [off-chain deployment status](OFFCHAIN_DEPLOYMENT.md).
 
 ## Publication and test gate
 
-1. Confirm the intended app, Git branch and commit. A push triggers a build only if that branch is connected with automatic builds enabled.
-2. Run `node --experimental-strip-types --test tests/*.test.mjs` and `npm run build:preprod` locally. Amplify runs this Node unit suite before the build; a failing test stops publication.
-3. Review the separate `.github/workflows/verify.yml` status for Aiken, off-chain and Playwright checks. Those suites are not part of the current Amplify gate; required status checks or hosting integration must be configured before claiming they block publication.
-4. Review the committed Marketplace/DEX manifests. `build:preprod` binds Marketplace configuration to the committed deployment; server APIs load the deployment artifacts. Stale hosting values must not be used to bypass script/schema compatibility checks.
-5. After the authorized push, verify the Amplify job's commit and success, then check the hosted deployment status, reads and wallet guards. A successful local build or on-chain transaction is not proof the website was published.
+`amplify.yml` and `scripts/amplify-build.mjs` enforce strict gates before publishing any branch:
 
-The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) identifies the confirmed new contracts. Old outputs were not migrated. Contract deployment and website publication are distinct operations.
+1. **Branch-to-network isolation (`scripts/lib/amplify-target.mjs`):** `mainnet` requires `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`; `main` and `preprod` require `preprod`. Unknown branches fail closed.
+2. **Unit & emulator test gate:** Runs `NEXT_PUBLIC_CARDANO_NETWORK=preprod node --experimental-strip-types --test tests/*.test.mjs` (`122/122` tests). Any failure stops deployment.
+3. **Manifest & blueprint digest verification (`scripts/amplify-build.mjs`):**
+   - Verifies `marketplace-deployment.<network>.json` matches `contracts/marketplace/plutus.json` (`blueprintDigest`) and enforces distinct `team !== batcher` keys.
+   - For `mainnet`, verifies `dex-deployment.mainnet.json` matches `contracts/dex/plutus.json` (`blueprintDigest`).
+4. **Network-specific Next.js build & route verification:**
+   - `scripts/build-mainnet.mjs` verifies Mainnet `addr1...` addresses across both manifests, runs `next build`, and confirms all expected full-app and API routes were emitted.
+   - `scripts/build-preprod.mjs` binds Marketplace addresses from `marketplace-deployment.preprod.json` and runs `next build`.
 
-## Read-only Mainnet and Preprod releases
+### Local pre-release check
 
-Develop on `main`. Release separately through `preprod` and `mainnet`. The live Preprod site still serves legacy positions. The manifests on `main` target the fresh governance contracts. Before promoting to Preprod, complete acceptance on a separate client and preserve a working path for legacy positions. See [governance](MAINNET_GOVERNANCE.md).
+```sh
+NEXT_PUBLIC_CARDANO_NETWORK=preprod node --experimental-strip-types --test tests/*.test.mjs
+npx tsc --noEmit
+npm run lint
+AWS_BRANCH=mainnet NEXT_PUBLIC_CARDANO_NETWORK=mainnet node scripts/amplify-build.mjs
+```
 
-The repository buildspec dispatches on Amplify's `AWS_BRANCH`. A `mainnet`
-build requires `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`; `main` and `preprod`
-require `preprod`. Unknown branches fail rather than silently publishing a
-Preprod or Mainnet bundle. Set the Cardano network and a **network-matched**
-server-side Blockfrost project ID as branch overrides in the confirmed Amplify
-application; app-level variables can otherwise be inherited by both branches.
-The project ID must never be prefixed `NEXT_PUBLIC_`.
-
-The [Mainnet preview](https://mainnet.d1g3uigoyq3hsb.amplifyapp.com) reads balances through the connected wallet. The build selects only preview pages, verifies an explicit route allowlist and excludes APIs, signing and submission. Amplify does not copy server credentials into the Mainnet preview. Keep automatic builds disabled.
-
-To verify locally, set `NEXT_PUBLIC_CARDANO_NETWORK=mainnet`, run `npm run build:mainnet`, then `node tests/mainnet-preview.mjs` with Playwright Chromium installed. Rebuild for Preprod before running its browser tests. Only Preprod has reviewed deployment records in `src/lib/deployments.ts`.
-
-Before enabling Mainnet transactions, complete the following steps.
-
-1. Audit and approve the intended contracts and economic/authority model.
-2. Deploy fresh mainnet Marketplace and DEX identities using protected mainnet
-   signing keys; record and independently verify their manifests and reference
-   UTxOs. Never copy Preprod token IDs or addresses into mainnet config.
-3. Register the verified manifest pair in `src/lib/deployments.ts`. Verify
-   the off-chain indexer, watched addresses, quote asset and operator roles
-   against those identities. Update the missing-manifest test to check the
-   approved identities and retain rejection tests for mismatched networks.
-4. Add mainnet-specific unit, browser, on-chain and deployment-verification
-   acceptance tests, including real extension and account-switch checks.
-5. Verify the Amplify account, branch mapping, branch overrides, build logs,
-   hosted commit, domain, and rollback procedure before enabling publication.
-
-No mainnet contract deployment, AWS branch configuration, or website publication
-is performed by creating or pushing the Git branch.
+After pushing to `mainnet` or `preprod`, verify the Amplify job completes (`BUILD`, `DEPLOY`, `VERIFY` all `SUCCEED`) and inspect `/protocol`, `/marketplace`, and `/dex/pools` on the live URL.

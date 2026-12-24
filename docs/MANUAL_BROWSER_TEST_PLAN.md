@@ -26,7 +26,7 @@ Prepare and label these wallets. For a split offer, FT provider, LP provider, an
 
 Identify O and T from the deployed configuration; do not assume that the same wallet has every privilege. Have a second ordinary wallet available to test denied access. Keep an inventory of starting ADA, FT, NFT, LP token, and shared-reserve balances. Use a small disposable budget for each write test.
 
-Suggested existing DEX pairs are tADA/tUSDC and tADA/tBTC. Their demo-token units are recorded in [the test-pool record](PREPROD_TEST_POOLS_2026-09-26.md); verify the unit and current pool before selecting either token. Do not create a duplicate pool just to run basic swap tests.
+Verify active pool pairs directly on `/dex/pools` before selecting a token for basic swap tests; do not create a duplicate pool just to run basic swap tests.
 
 ## Recording results
 

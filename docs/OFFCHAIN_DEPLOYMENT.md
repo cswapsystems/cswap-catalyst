@@ -2,7 +2,7 @@
 
 ## Current status — deferred
 
-The owner deferred indexer deployment on 2026-09-25. No indexer cloud changes were applied during the [Marketplace/DEX redeployment](PREPROD_REDEPLOYMENT_2026-09-25.md). Do not deploy, enable a schedule, create a replacement stack or change the hosted API URL until this work is explicitly resumed.
+The owner deferred indexer deployment. No indexer cloud changes are authorized during routine Marketplace/DEX updates. Do not deploy, enable a schedule, create a replacement stack or change the hosted API URL until this work is explicitly resumed.
 
 The owner confirmed a different AWS account is now used. Historical references to the earlier AWS account, profile `catalyst`, region `us-west-1` and stack `cswap-offchain-preprod` are not verified active targets. The current account/profile, region, stack and API URL remain to be confirmed. The public website is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`; its URL alone does not establish the indexer's account or region.
 

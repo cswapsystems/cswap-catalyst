@@ -1,35 +1,33 @@
 # Environment variables
 
-This is the canonical environment-variable reference for CSWAP Catalyst. Start
-local development by copying `.env.example` to `.env.local` and set only the
-values needed for the workflows you use. `.env.local` is ignored by Git.
+This is the canonical environment-variable reference for CSWAP RWA - Catalyst. Start local development by copying `.env.example` to `.env.local` and setting only the values needed for your workflows. `.env.local` and `.env.mainnet.local` are ignored by Git.
 
-Variables beginning with `NEXT_PUBLIC_` are embedded in browser JavaScript at
-build time. They must contain public identifiers only. Never store recovery
-phrases, signing keys, payment keys, API credentials, or other secrets in them.
+Variables beginning with `NEXT_PUBLIC_` are embedded in browser JavaScript at build time. They must contain public identifiers only. Never store recovery phrases, signing keys, payment keys, API credentials, or other secrets in them.
 
 ## Application configuration
 
 | Variable | Required | Visibility | Purpose |
 | --- | --- | --- | --- |
-| `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes. Use `preprod` for the current deployment. Mainnet is not enabled merely by changing this value. |
-| `BLOCKFROST_API_URL` | For Demeter | Server only | Blockfrost-compatible Cardano API base URL, including `/api/v0`. Use the unauthenticated Preprod Demeter port URL. When unset, the old blockfrost.io URL remains the fallback. |
-| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Demeter port key sent in the `project_id` header for reads, submission, evaluation, and Preprod deployment/acceptance scripts. |
-| `AWS_BRANCH` | Amplify | Server only | Only the hosted preprod branch on the Preprod network receives the Preprod upload-origin default. |
-| `ASSET_FILES_DIR` | Optional (recommended in self-hosted prod) | Server only | Persistent directory on the Next.js server where wallet-authorized public asset files are stored by CIDv1 (`bafkrei...`) and served from `/api/ipfs/gateway/[cid]`. Defaults to `.data/asset-files`. |
-| `ASSET_FILES_ALLOWED_ORIGIN` | Required in production | Server only | Exact public application origin, such as `https://example.com`, used to validate the browser Origin header behind a reverse proxy. No trailing slash. |
-| `WALLET_MEMORY_TABLE_NAME` | For backend wallet history | Server only | Separate DynamoDB table used by `/api/wallet-memory`. The wallet picker still works without it. See [recent wallet memory](WALLET_MEMORY.md). |
-| `WALLET_MEMORY_COOKIE_SECRET` | For backend wallet history | Server only | Stable random secret of at least 32 characters that signs anonymous browser cookies. Never use a `NEXT_PUBLIC_` prefix. |
-| `AWS_REGION` | For local DynamoDB access | Server only | Region of the wallet-memory table when running locally with AWS credentials. Hosted AWS runtimes normally supply this automatically. |
-| `PREPROD_BATCHER_KEY_HASH` | For deployment | Preprod CLI | Public 56-character hex payment key hash, distinct from the administrator. |
-| `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Administrator payment key hash for operator access. The committed Preprod marketplace manifest supplies the default. |
-| `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Local orderbook-address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
-| `NEXT_PUBLIC_QUOTE_POOL_ADDRESS` | No | Browser | Local shared quote-pool address override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
-| `NEXT_PUBLIC_ASSET_REGISTRY_TOKEN` | No | Browser | Local registry identity-token override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
-| `NEXT_PUBLIC_ASSET_REGISTRY_ISSUER` | No | Browser | Local registry issuer payment-key-hash override. The committed Preprod marketplace manifest supplies the normal value, and `build:preprod` enforces it. |
-| `NEXT_PUBLIC_USDCX_UNIT` | No | Browser | Default policy ID plus asset-name hex shown for the USDCx side of a DEX bootstrap offer. Users can enter the unit in the form when this is unset. |
+| `NEXT_PUBLIC_CARDANO_NETWORK` | Yes | Browser | Cardano network used by the UI and server routes: `mainnet` or `preprod`. |
+| `BLOCKFROST_API_URL` | Required on Mainnet; recommended on Preprod | Server only | Blockfrost-compatible Cardano API base URL including `/api/v0` (e.g. `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0` or `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`). |
+| `BLOCKFROST_PROJECT_ID` | For chain access | Server only | Network-matched Demeter/Blockfrost `project_id` header for reads, submission, evaluation, and deployment scripts. |
+| `AWS_BRANCH` | Amplify | Server only | Dispatches branch-scoped build validation (`mainnet` vs `preprod`) and scopes hosted Preprod upload defaults. |
+| `ASSET_FILES_BUCKET` | Recommended on Amplify / Lambda | Server only | Private S3 bucket storing wallet-authorized CIDv1 RWA files under `assets/<cid>` for durable serverless persistence. When unset, the server falls back to local disk (`ASSET_FILES_DIR`). |
+| `ASSET_FILES_REGION` | Optional (with `ASSET_FILES_BUCKET`) | Server only | AWS region for `ASSET_FILES_BUCKET` (falls back to `AWS_REGION`, then `us-west-1`). |
+| `ASSET_FILES_DIR` | Optional (self-hosted disk mode) | Server only | Persistent local directory for CIDv1 asset files when `ASSET_FILES_BUCKET` is unset. Defaults to `.data/asset-files` (or `/tmp/cswap-asset-files` on Lambda). |
+| `ASSET_FILES_ALLOWED_ORIGIN` | Required in production | Server only | Comma-separated exact public application origin(s) with no trailing slash (e.g. `https://catalyst.cswap.fi,https://mainnet.d1g3uigoyq3hsb.amplifyapp.com`) used to validate the browser `Origin` header on `/api/asset-files/upload`. |
+| `WALLET_MEMORY_TABLE_NAME` | Optional (backend wallet history) | Server only | Separate DynamoDB table used by `/api/wallet-memory`. The wallet picker works without it. See [recent wallet memory](WALLET_MEMORY.md). |
+| `WALLET_MEMORY_COOKIE_SECRET` | Optional (backend wallet history) | Server only | Stable random secret of at least 32 characters signing anonymous browser cookies. Never use a `NEXT_PUBLIC_` prefix. |
+| `AWS_REGION` | Optional | Server only | AWS region for DynamoDB / S3 when running locally with AWS credentials. Hosted AWS runtimes supply this automatically. |
+| `PREPROD_BATCHER_KEY_HASH` | For Preprod redeploy CLI | Preprod CLI | Public 56-character hex payment key hash, distinct from the administrator. |
+| `NEXT_PUBLIC_TEAM_KEY_HASH` | No | Browser | Optional Preprod local override; committed deployment manifests supply production defaults. |
+| `NEXT_PUBLIC_SIMPLE_ORDERBOOK_ADDRESS` | No | Browser | Optional Preprod local override; ignored on Mainnet and overridden by `build:preprod`. |
+| `NEXT_PUBLIC_QUOTE_POOL_ADDRESS` | No | Browser | Optional Preprod local override; ignored on Mainnet and overridden by `build:preprod`. |
+| `NEXT_PUBLIC_ASSET_REGISTRY_TOKEN` | No | Browser | Optional Preprod local override; ignored on Mainnet and overridden by `build:preprod`. |
+| `NEXT_PUBLIC_ASSET_REGISTRY_ISSUER` | No | Browser | Optional Preprod local override; ignored on Mainnet and overridden by `build:preprod`. |
+| `NEXT_PUBLIC_USDCX_UNIT` | No | Browser | Optional default policy ID + asset-name hex for the USDCx side of a DEX bootstrap offer. |
 
-For ordinary local development, a minimal `.env.local` is:
+For ordinary local Preprod development, a minimal `.env.local` is:
 
 ```dotenv
 NEXT_PUBLIC_CARDANO_NETWORK=preprod
@@ -39,98 +37,53 @@ ASSET_FILES_DIR=
 ASSET_FILES_ALLOWED_ORIGIN=
 ```
 
-Blank optional overrides can be omitted. Restart the development server after
-changing a `NEXT_PUBLIC_` value. Production builds must also be rebuilt because
-these values are inlined during `next build`.
+Restart the development server after changing a `NEXT_PUBLIC_` value, and rebuild production artifacts since `NEXT_PUBLIC_` values are inlined at build time.
 
-The Preprod Demeter port base is
-`https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`. The supplied Mainnet
-port base is `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0`, but the
-read-only Mainnet preview has no chain proxy or signing routes. Keep their keys separate
-and server-only; never embed a key in the URL or a `NEXT_PUBLIC_` variable.
-Demeter accepts `project_id` headers. Its port supplies the application's chain
-reads, submission and evaluation; the self-hosted Dolos endpoint is no longer
-used. Demeter does not serve `/txs/{hash}/mints` directly, so the app derives
-mint history from transaction CBOR returned by the same port. Its Blockfrost
-port has no IPFS routes. New mint files are stored locally by the Next.js server
-via `/api/asset-files/upload` using `ipfs://` CIDv1 naming and served through
-`/api/ipfs/gateway/[cid]` (which also falls back to public IPFS gateways for
-legacy pinned assets). Demeter may lag between a
-submitted transaction and its confirmed-transaction lookup, so retain hashes
-and reconcile on chain before retrying. See the
-[Demeter Blockfrost documentation](https://demeter.run/docs/blockfrost).
+### Demeter Blockfrost notes
+
+- **Mainnet base URL:** `https://cardano-mainnet.blockfrost-m1.dmtr.host/api/v0`
+- **Preprod base URL:** `https://cardano-preprod.blockfrost-m1.dmtr.host/api/v0`
+- Keep keys separate per network and server-only; never embed a key in a URL or `NEXT_PUBLIC_` variable.
+- Demeter does not serve `/txs/{hash}/mints` directly, so `/api/blockfrost/[...path]` reconstructs mint history from transaction CBOR returned by the same port.
+- Demeter has no IPFS routes; RWA files are uploaded via `/api/asset-files/upload` using standards-compliant CIDv1 (`ipfs://bafkrei...`) naming, stored in S3 (`ASSET_FILES_BUCKET`) or local disk (`ASSET_FILES_DIR`), and served via `/api/ipfs/gateway/[cid]` (with public IPFS gateway fallback for legacy pinned assets).
 
 ## Deployment and acceptance scripts
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `CARDANO_WALLET_SEED` | Only for on-chain deployment and Preprod acceptance scripts | Recovery phrase for the local test Team wallet used to sign transactions. Keep it only in ignored local configuration; never configure it in Amplify or expose it to the browser. |
+| `CARDANO_WALLET_SEED` | Only during explicit CLI contract deployments or Preprod acceptance scripts | Local-only recovery phrase for signing deployment transactions. Keep only in ignored local config (`.env.local` / `.env.mainnet.local`) during execution and remove immediately afterward; never upload to Amplify or expose to the browser. |
 
-`npm run dex:preprod`, `npm run marketplace:preprod`, and the on-chain Preprod
-acceptance scripts also require `BLOCKFROST_PROJECT_ID` and use the optional
-`BLOCKFROST_API_URL`. These commands can
-spend test funds and are separate from building or hosting the application.
+Mainnet deployment CLIs (`npm run marketplace:mainnet`, `npm run dex:mainnet`) load `.env.mainnet.local` and public role addresses from ignored `.data/mainnet-wallets.json`, verify Mainnet genesis magic (`764824073`), and require explicit `--confirm-mainnet` for any write action.
 
 ## Build and test tooling
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `CSWAP_NEXT_DIST_DIR` | No | Overrides Next.js's output directory. Use the same value for build and start, such as `.next-review`, when verifying alongside an active development server. |
-| `PLAYWRIGHT_CHROMIUM_EXECUTABLE` | No | Uses a specific Chromium/Chrome executable for Playwright browser tests. |
-
-PowerShell examples:
-
-```powershell
-$env:CSWAP_NEXT_DIST_DIR='.next-review'
-npm run build
-npm run start
-
-$env:PLAYWRIGHT_CHROMIUM_EXECUTABLE='C:\Path\To\chrome.exe'
-npm run test:browser
-```
+| `CSWAP_NEXT_DIST_DIR` | No | Overrides Next.js's output directory (e.g. `.next-review`) when running a verification build alongside an active dev server. |
+| `PLAYWRIGHT_CHROMIUM_EXECUTABLE` | No | Path to a specific Chromium/Chrome executable for Playwright browser tests. |
 
 ## Amplify Hosting
 
-Configure these values in the confirmed Amplify application for the hosted
-Preprod build:
+Configure branch-scoped environment variables for each Amplify branch (`mainnet` and `preprod`):
 
-- `NEXT_PUBLIC_CARDANO_NETWORK=preprod`
-- `BLOCKFROST_API_URL` and its matching `BLOCKFROST_PROJECT_ID` for Demeter chain access
-- `ASSET_FILES_DIR` (on persistent hosts) and the exact public `ASSET_FILES_ALLOWED_ORIGIN` when hosted mint uploads are enabled
-- `WALLET_MEMORY_TABLE_NAME` and `WALLET_MEMORY_COOKIE_SECRET` only after the separate wallet-memory table and runtime IAM access are configured
-- `NEXT_PUBLIC_USDCX_UNIT` only when a default USDCx unit is desired
+- `NEXT_PUBLIC_CARDANO_NETWORK` (`mainnet` or `preprod`)
+- `BLOCKFROST_API_URL` and matching `BLOCKFROST_PROJECT_ID`
+- `ASSET_FILES_BUCKET`, `ASSET_FILES_REGION`, and `ASSET_FILES_ALLOWED_ORIGIN`
+- `WALLET_MEMORY_TABLE_NAME` and `WALLET_MEMORY_COOKIE_SECRET` *(optional, only when the DynamoDB table and IAM policy are attached)*
+- `NEXT_PUBLIC_USDCX_UNIT` *(optional)*
 
-The build uses the committed Marketplace deployment manifest for the orderbook,
-quote pool, registry token, and registry issuer. Do not add stale per-address
-Amplify overrides. Never upload `CARDANO_WALLET_SEED` to Amplify.
+Builds always load script addresses, policy IDs, and role hashes from the committed network manifests (`marketplace-deployment.<network>.json` and `dex-deployment.<network>.json`). Never upload `CARDANO_WALLET_SEED` to Amplify.
 
 ## Deferred off-chain stack
 
-The optional projection/indexer stack under `infra/offchain` is currently
-deferred. CloudFormation manages its Lambda environment, including
-`TABLE_NAME`, `CARDANO_NETWORK`, `WATCHED_ADDRESSES`, and
-`BLOCKFROST_SECRET_ARN`; these do not belong in the application's `.env.local`.
-The Blockfrost secret is stored in AWS Secrets Manager as JSON containing a
-`projectId` field and optional `baseUrl`. The indexer remains deferred; changing
-the app provider does not deploy it.
-
-The frontend does not currently consume an off-chain API URL. If the deferred
-stack is resumed, add the integration to the application before introducing a
-new public URL variable.
+The optional projection/indexer stack under `infra/offchain` is deferred. CloudFormation manages its Lambda environment (`TABLE_NAME`, `CARDANO_NETWORK`, `WATCHED_ADDRESSES`, `BLOCKFROST_SECRET_ARN`); these do not belong in the web app's `.env.local`.
 
 ## Removed variables
 
-Do not restore these legacy settings:
+Do not restore these retired settings:
 
-- `NEXT_PUBLIC_OFFCHAIN_API_URL`: no application code consumes the deferred API.
-- `NEXT_PUBLIC_VAULT_ADDRESS`: belonged to the retired wallet directory; the
-  active vault page derives its contract configuration from the deployment.
-- `NEXT_PUBLIC_ISSUER_WALLET`, `NEXT_PUBLIC_CUSTODY_WALLET`,
-  `NEXT_PUBLIC_TREASURY_WALLET`, and `NEXT_PUBLIC_SETTLEMENT_WALLET`: belonged
-  to the retired four-wallet directory. Current operations use the connected
-  authorized wallet and committed deployment identities.
+- `NEXT_PUBLIC_OFFCHAIN_API_URL`, `PRICE_BOOK_BUCKET`, `PRICE_BOOK_KEY`: retired when Instant Sell pricing moved on-chain and indexer deployment was deferred.
+- `BLOCKFROST_IPFS_PROJECT_ID`: retired in favor of CIDv1 S3/local storage via `/api/asset-files/upload`.
+- `NEXT_PUBLIC_VAULT_ADDRESS`, `NEXT_PUBLIC_ISSUER_WALLET`, `NEXT_PUBLIC_CUSTODY_WALLET`, `NEXT_PUBLIC_TREASURY_WALLET`, `NEXT_PUBLIC_SETTLEMENT_WALLET`: belonged to the retired four-wallet directory.
 
-For workflow details, see [wallet configuration](../WALLET_CONFIGURATION.md),
-[asset registry operations](ASSET_REGISTRY.md),
-[Amplify deployment](AMPLIFY_DEPLOYMENT.md), and
-[off-chain deployment status](OFFCHAIN_DEPLOYMENT.md).
+For related setup details, see [public RWA metadata storage](ASSET_METADATA_STORAGE.md), [asset registry operations](ASSET_REGISTRY.md), [Amplify deployment](AMPLIFY_DEPLOYMENT.md), and [off-chain deployment status](OFFCHAIN_DEPLOYMENT.md).

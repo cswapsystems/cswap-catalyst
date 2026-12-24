@@ -5,7 +5,7 @@ repository. **Active** means the current web app, deployment scripts, or
 supported transaction builders load the validator. A validator can still need a
 fresh deployment before its newest source is live on Preprod.
 
-The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) records the hardened Marketplace/DEX deployments and reused request-enabled registry. Confirm blueprint/manifests after any subsequent artifact change; source renaming alone does not migrate outputs. The website's deployed commit must be verified separately.
+Verified Mainnet and Preprod deployment identities are recorded in [marketplace-deployment.mainnet.json](../marketplace-deployment.mainnet.json), [dex-deployment.mainnet.json](../dex-deployment.mainnet.json), [marketplace-deployment.preprod.json](../marketplace-deployment.preprod.json), and [dex-deployment.preprod.json](../dex-deployment.preprod.json) (see also [CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md)). Confirm blueprint/manifests after any subsequent artifact change; source renaming alone does not migrate outputs.
 
 ## Active validator set
 

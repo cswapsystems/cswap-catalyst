@@ -16,7 +16,7 @@ The marketplace's shared quote pool is **not** a constant-product AMM. It is
 a fixed-price settlement pool: the administrator posts on-chain exact-asset buy/sell
 ratios, and validators enforce those prices, the reserve floor and accounting.
 
-The [2026-09-25 deployment record](PREPROD_REDEPLOYMENT_2026-09-25.md) identifies the confirmed hardened Preprod scripts. Current source names are `marketplace_listing_escrow`, `shared_reserve_pool`, `pool_share_policy` and `pool_inventory_receipt_policy`; datum names and API kind `quote-pool` remain unchanged. Renaming source files alone is not a migration of old outputs.
+Confirmed deployment identities are recorded in [marketplace-deployment.mainnet.json](../marketplace-deployment.mainnet.json), [dex-deployment.mainnet.json](../dex-deployment.mainnet.json), [marketplace-deployment.preprod.json](../marketplace-deployment.preprod.json), and [dex-deployment.preprod.json](../dex-deployment.preprod.json). Current source names are `marketplace_listing_escrow`, `shared_reserve_pool`, `pool_share_policy`, `pool_inventory_receipt_policy`, and `pool_identity`; datum names and API kind `quote-pool` remain unchanged. Renaming source files alone is not a migration of old outputs.
 
 ## 1. The Cardano validator model
 
@@ -676,7 +676,7 @@ Marketplace emulator tests exercise exact escrow, receipt authorization/burning,
 posted prices, inventory accounting, LP actions with inventory and final identity
 burning. DEX tests cover AMM arithmetic, exact token-pool ADA, three-party
 signatures, LP allocation, malformed-offer cancellation and hostile approval
-transactions. See [DEX validation](DEX_VALIDATION.md) and [UI testing](UI_TESTING.md)
+transactions. See [CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md) and [UI testing](UI_TESTING.md)
 for dated results and remaining real-wallet acceptance. Automated checks do not
 replace real Eternl account switching during approval or a browser three-wallet
 walkthrough. Rebuilding a blueprint is a deliberate artifact change, not a

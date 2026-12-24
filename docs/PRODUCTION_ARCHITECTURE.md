@@ -15,28 +15,26 @@ CSWAP has three separate on-chain systems. Their assets, price authority, LP tok
 The current mint path creates one original native NFT with a one-shot policy and CIP-25 label 721 metadata. It does **not** mint a CIP-68 reference NFT or update an on-chain metadata datum. The public metadata design follows the off-chain JSON pointer pattern used by Solana token metadata, expressed using Cardano's CIP-25 fields. See [public asset metadata and evidence](ASSET_METADATA_STORAGE.md) for the schema and deployment procedure.
 
 ```text
-Minter wallet ── CIP-8 signData (image, redacted PDF, manifest) ──► Next upload route
+Minter wallet ── CIP-8 signData (image, redacted PDF, manifest) ──► /api/asset-files/upload
                                                                │ validate origin, network,
                                                                │ signature, hash, type, size
                                                                ▼
-                                                private, versioned S3 bucket
-                                                               │ CloudFront origin access
+                                          private S3 bucket (assets/<cid>) or local disk
+                                                               │ /api/ipfs/gateway/[cid]
                                                                ▼
-                                                  public HTTPS, digest-named files
+                                          content-addressed CIDv1 (ipfs://bafkrei...) files
 
 Minter wallet ── signs one-shot mint ──► Cardano CIP-25 record
-                                        image + public evidence URLs
+                                        image + public evidence ipfs://<cid> URIs
                                         rwaManifest URI + rwaManifestSha256
 
 Issuer's controlled legal register ── legal ownership record (outside this app)
 Asset registry UTxO ──────────────── separate exact-asset issuer approval
 ```
 
-The JSON schema is `cswap.rwa-manifest/v2`. It names the issuer's off-chain register as the legal ownership record and describes the token as a public reference. Its image and public proof URLs carry SHA-256 hashes; CIP-25 commits to the exact manifest bytes. Token possession, a self-declared issuer name, a successful upload, or registry approval does not itself update or verify the legal register. The current mint form accepts a connected payment-key wallet and has no issuer identity check or integration with that register. Confidential ownership, KYC, and unredacted documents stay outside the public upload path.
+The JSON schema is `cswap.rwa-manifest/v2`. It names the issuer's off-chain register as the legal ownership record and describes the token as a public reference. Its image and public proof URIs use standards-compliant IPFS CIDv1 (`raw` codec, `sha2-256`) identifiers matching their SHA-256 hashes; CIP-25 commits to the exact manifest bytes. Token possession, a self-declared issuer name, a successful upload, or registry approval does not itself update or verify the legal register. The current mint form accepts a connected payment-key wallet and has no issuer identity check or integration with that register. Confidential ownership, KYC, and unredacted documents stay outside the public upload path.
 
-The upload endpoint accepts a five-minute CIP-8 authorization bound to network, public app origin, payment-key address, file kind, and digest. The server verifies the COSE signature and writes only to `assets/<kind>/<sha256>.<extension>`. S3 is private; CloudFront can read that prefix, and the Amplify compute role can only write it. Preprod has a WAF rule limiting upload POSTs to 30 per IP per five minutes. New asset views resolve HTTPS URLs; a read-only IPFS gateway remains for old records. An abandoned mint can leave uploaded public files. S3 versioning preserves earlier bytes but is not Object Lock retention.
-
-Preprod's asset storage and WAF are deployed, its scoped role is attached, and a signed synthetic image was uploaded and read back from CloudFront with a matching digest. A complete mint with a real CIP-30 browser wallet, PDF and manifest still needs acceptance testing. Mainnet asset storage, edge policy, exact allowed public origin, and compute role are **not** provisioned; the Mainnet route returns a configuration error until those are supplied.
+The upload endpoint accepts a short-lived CIP-8 authorization bound to network, public app origin, payment-key address, file kind, and digest. The server verifies the COSE signature and writes content-addressed objects to `assets/<cid>` in the private, versioned S3 bucket (`ASSET_FILES_BUCKET`, used on AWS Amplify) or to local disk (`ASSET_FILES_DIR` when self-hosted). Asset views resolve `ipfs://<cid>` through `/api/ipfs/gateway/[cid]` (which reads from S3/local storage first and falls back to public IPFS gateways for legacy pinned records); existing `https://` URIs also remain readable. Both Mainnet and Preprod S3 asset storage stacks and Amplify compute roles (`s3:PutObject` + `s3:GetObject` on `assets/*`) are provisioned via `infra/asset-metadata/template.yaml`.
 
 ## Marketplace and shared-pool settlement
 
@@ -94,7 +92,7 @@ The Team console is enabled only for configured operator/Team wallets, including
 
 ### Future: multiple shared-pool quote assets
 
-Preprod currently runs **one Marketplace shared pool quoted in tADA** (`quoteUnit: lovelace` in `marketplace-deployment.preprod.json`). Inventory, posted prices, cash, LP shares and the protected reserve all belong to that pool. The tUSDC/tBTC DEX pairs are separate AMM pools; they are not additional Marketplace reserve quotes. The current Marketplace UI and deployment workflow should remain tADA-only.
+Both Mainnet and Preprod currently run **one Marketplace shared pool quoted in ADA** (`quoteUnit: lovelace` in `marketplace-deployment.mainnet.json` and `marketplace-deployment.preprod.json`). Inventory, posted prices, cash, LP shares and the protected reserve all belong to that pool. DEX pairs are separate AMM pools; they are not additional Marketplace reserve quotes. The current Marketplace UI and deployment workflow remain ADA-only.
 
 Multi-quote Marketplace support is deferred. It would require a separately identified reserve pool for each quote asset, with its own state UTxO, LP token/supply, reserve floor, on-chain price entries and inventory receipts. An individual pool would still have one fixed quote asset; a price entry cannot choose its own quote. The pools may use a shared validator address, but their identity tokens must distinguish their UTxOs. Before enabling this, design pool discovery/routing and an explicit quote choice throughout Marketplace, Portfolio and Team; verify native-token ADA buffers and LP accounting; extend deployment manifests, indexing and tests; and plan how existing listings and LP positions remain tied to their original tADA pool. No automatic migration is implied.
 
@@ -125,15 +123,15 @@ For a tADA pair, the owner buffer forms part of the final ADA reserve and the LP
 
 Marketplace and DEX deployments have independent public manifests. A manifest contains public addresses, policy IDs, and transaction identifiers; it must never contain wallet seeds, Blockfrost secrets, or batcher private keys.
 
-The current Preprod identities are recorded in [the Marketplace manifest](../marketplace-deployment.preprod.json) and [the DEX manifest](../dex-deployment.preprod.json), including superseded deployments. The DEX has been redeployed for the three-stage FT bootstrap after the historical [2026-09-25 deployment](PREPROD_REDEPLOYMENT_2026-09-25.md). Old listings, offers and pools do not migrate automatically. A deployed script cannot be modified in place; verify the hosted commit and current blueprint hashes separately from the on-chain deployment.
+The live Mainnet identities are recorded in [marketplace-deployment.mainnet.json](../marketplace-deployment.mainnet.json) and [dex-deployment.mainnet.json](../dex-deployment.mainnet.json) (full 38-transaction proof ledger in [CATALYST_FINAL_COMPLETION_REPORT.md](CATALYST_FINAL_COMPLETION_REPORT.md)). Preprod identities are recorded in [marketplace-deployment.preprod.json](../marketplace-deployment.preprod.json) and [dex-deployment.preprod.json](../dex-deployment.preprod.json), including superseded deployments. Old listings, offers and pools do not migrate automatically. A deployed script cannot be modified in place; verify the hosted commit and current blueprint hashes separately from the on-chain deployment.
 
-The current request-enabled registry was reused unchanged in the latest deployment. Older basic registries cannot gain `RegisterMany` in place; any replacement requires explicit approval and reviewed entries. The Preprod Amplify app and asset-storage stacks are confirmed in the `cswap-catalyst` AWS account; the separate indexer target remains unconfirmed and its cloud deployment is deferred. Public RWA metadata storage is independent of the retired operator price book.
+Both Mainnet and Preprod Amplify targets and S3 asset-storage stacks are provisioned under `us-west-1`; the separate off-chain indexer deployment remains deferred. Public RWA metadata storage is independent of the retired operator price book.
 
 ## Operational controls
 
-- Use separate keys for registry admin, batcher, LP provider, factory admin, and recovery authority.
-- Use distinct administrator and batcher keys. The administrator sets quotes and reprices inventory. The batcher executes Instant Sell acquisitions within those terms. The fresh Preprod deployment uses this split. The live legacy site retains its existing contracts. See [governance](MAINNET_GOVERNANCE.md).
+- Use separate keys for administrator/registry issuer, batcher, treasury, LP providers, and recovery authority.
+- Mainnet enforces distinct Administrator, Batcher, and Treasury payment keys (verified on-chain by `pool_identity` and the Amplify build gate). The administrator sets quotes and reprices inventory; the batcher executes Instant Sell acquisitions within those terms. See [governance](MAINNET_GOVERNANCE.md).
 - Re-read mutable UTxOs immediately before signing; a pool or factory transaction built from a stale input must be rebuilt.
 - Archive the submitted transaction hash, input references, expected datum transition, signer role, and source/approval for every operator price change.
 - Do not place signing secrets in client-side configuration or browser storage.
-- The contracts are not audited. Require transaction-level Preprod testing and independent review before mainnet or real-value use.
+- An independent third-party smart-contract security audit is recommended prior to onboarding high-value institutional TVL.

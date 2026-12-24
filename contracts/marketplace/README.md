@@ -6,7 +6,7 @@ The currently supported Marketplace is the registry-free shared reserve-pool pat
 
 The legacy oracle/registry and sharded validator families have been moved to `retired-validators/*.ak.disabled`. They are source history only: Aiken does not build them and the application does not load them for new transactions.
 
-For current operations, start with [Shared-pool operations](../../docs/SHARED_POOL_OPERATIONS.md) and the [confirmed Preprod redeployment record](../../docs/PREPROD_REDEPLOYMENT_2026-09-25.md). The current 14-field reserve supports LP actions with inventory and final exit using its burn-capable identity. The archived designs below are not setup instructions for this deployment.
+For current operations, start with [Shared-pool operations](../../docs/SHARED_POOL_OPERATIONS.md) and the committed deployment manifests (`marketplace-deployment.mainnet.json` and `marketplace-deployment.preprod.json`). The current 14-field reserve supports LP actions with inventory and final exit using its burn-capable identity. The archived designs below are not setup instructions for this deployment.
 
 ## Archived registry sharding (V2)
 
