@@ -24,9 +24,9 @@ New assets store their public image, proof-of-authenticity PDF, and `cswap.rwa-m
 
 ```dotenv
 # S3 mode (AWS Amplify / Lambda)
-ASSET_FILES_BUCKET=cswap-rwa-assets-mainnet-515048575435
+ASSET_FILES_BUCKET=<your-private-s3-bucket>
 ASSET_FILES_REGION=us-west-1
-ASSET_FILES_ALLOWED_ORIGIN=https://mainnet.d1g3uigoyq3hsb.amplifyapp.com
+ASSET_FILES_ALLOWED_ORIGIN=https://catalyst.cswap.fi
 
 # Local disk mode (leave ASSET_FILES_BUCKET unset)
 ASSET_FILES_DIR=/var/lib/cswap/asset-files

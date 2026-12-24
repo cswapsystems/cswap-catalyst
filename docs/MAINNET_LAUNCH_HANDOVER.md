@@ -15,7 +15,7 @@ This document contains everything needed to pick up the Cardano Mainnet launch a
 | `origin/preprod` | `f42c611` | Connected to AWS Amplify `preprod` (`https://preprod.d1g3uigoyq3hsb.amplifyapp.com/`, auto-build **enabled**) |
 | `origin/mainnet` | `353c9f8` | Connected to AWS Amplify `mainnet` (`https://mainnet.d1g3uigoyq3hsb.amplifyapp.com/`, auto-build **disabled**, currently locked to the read-only preview) |
 
-- **AWS Amplify App:** `cswap-catalyst` (`app-id: d1g3uigoyq3hsb`, region `us-west-1`, AWS account `515048575435`, CLI profile `cswap-catalyst`).
+- **AWS Amplify App:** `cswap-catalyst` (`app-id: d1g3uigoyq3hsb`, region `us-west-1`, CLI profile `cswap-catalyst`).
 - **Amplify `mainnet` branch environment:** Already configured with `NEXT_PUBLIC_CARDANO_NETWORK=mainnet` and the Mainnet Demeter Blockfrost endpoint/key.
 - **Verification baseline on `main`:** `121/121` Node unit tests passing (including `tests/mainnet-deployment.test.mjs`), `tsc --noEmit` passing (`0` errors), `eslint` passing (`0` errors).
 

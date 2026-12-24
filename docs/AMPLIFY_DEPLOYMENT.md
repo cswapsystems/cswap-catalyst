@@ -2,7 +2,7 @@
 
 ## Current target and verification boundary
 
-The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The app was found in AWS account `515048575435`, region `us-west-1`, using CLI profile `cswap-catalyst`. Its `preprod` branch has automatic builds enabled; its `mainnet` branch does not. Check current settings before each deployment.
+The owner-confirmed Preprod URL is `https://preprod.d1g3uigoyq3hsb.amplifyapp.com`. The app is hosted in AWS region `us-west-1` (configured under CLI profile `cswap-catalyst`). Its `preprod` branch has automatic builds enabled; its `mainnet` branch does not. Check current settings before each deployment.
 
 Older instructions naming profile `catalyst` or app `d2r4qj82rav2zq` are historical, not deployment targets. Confirm the actual Amplify app and connected branch before administering hosting. Use an assumed deployment role or IAM Identity Center, not root credentials.
 

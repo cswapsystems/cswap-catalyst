@@ -177,7 +177,7 @@ Fresh `aiken check --deny` in minter runs **19 passing tests but exits 1**, beca
 
 **References:** `docs/AMPLIFY_DEPLOYMENT.md:5`, `docs/DEX_VALIDATION.md:8`, `amplify.yml`.
 
-The runbook names app `d2r4qj82rav2zq`, profile `catalyst`, account `515048575435`, and region `us-west-1`. The actual URL supplied for this work identifies app `d1g3uigoyq3hsb`. The named CLI profile is not installed locally; checks using the available profiles did not establish access to the actual app in the documented region. The actual hosting account, region, runtime role and branch mapping remain to be confirmed by its owner.
+The runbook names app `d2r4qj82rav2zq`, profile `catalyst`, a historical AWS account ID, and region `us-west-1`. The actual URL supplied for this work identifies app `d1g3uigoyq3hsb`. The named CLI profile is not installed locally; checks using the available profiles did not establish access to the actual app in the documented region. The actual hosting account, region, runtime role and branch mapping remain to be confirmed by its owner.
 
 `DEX_VALIDATION.md` also records older counts (wallet 8, DEX 11); these are historical results, not the current baseline below. The runbook's `mainnet` environment description does not establish that Git `main` is a Mainnet deployment. The application remains deliberately Preprod-oriented.
 
