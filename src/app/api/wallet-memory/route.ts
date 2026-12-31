@@ -1,5 +1,5 @@
 import { createWalletMemoryStore } from "@/lib/wallet-memory-store";
-import { newWalletMemoryCookie, verifyWalletMemoryCookie, WALLET_MEMORY_COOKIE, walletMemoryInput, walletMemoryNetwork, walletMemoryPartition } from "@/lib/wallet-memory";
+import { isAllowedWalletMemoryOrigin, newWalletMemoryCookie, verifyWalletMemoryCookie, WALLET_MEMORY_COOKIE, walletMemoryInput, walletMemoryNetwork, walletMemoryPartition } from "@/lib/wallet-memory";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,8 +18,7 @@ function cookieValue(request: Request) {
 }
 
 function sameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return Boolean(origin && origin === new URL(request.url).origin);
+  return isAllowedWalletMemoryOrigin(request.headers.get("origin"), request.url, process.env.WALLET_MEMORY_ALLOWED_ORIGINS);
 }
 
 function unavailable() { return Response.json({ error: "Wallet memory is not configured." }, { status: 503, headers: noStore }); }

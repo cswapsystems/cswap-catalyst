@@ -45,6 +45,10 @@ const appPaths = Object.keys(JSON.parse(readFileSync(`${distDir}/server/app-path
 const requiredRoutes = [
   "/page",
   "/marketplace/page",
+  "/rwa/page",
+  "/rwa/sell/page",
+  "/rwa/orders/page",
+  "/rwa/assets/page",
   "/my-assets/page",
   "/portfolio/positions/page",
   "/dex/page",

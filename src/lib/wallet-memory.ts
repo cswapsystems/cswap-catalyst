@@ -46,3 +46,18 @@ export function walletMemoryPartition(id: string, network: "preprod" | "mainnet"
 export function walletMemorySortKey(key: string, address: string) {
   return `WALLET#${key}#${address}`;
 }
+
+export function isAllowedWalletMemoryOrigin(origin: string | null, requestUrl: string, configuredOrigins?: string): boolean {
+  if (!origin) return false;
+  try {
+    if (origin === new URL(requestUrl).origin) return true;
+  } catch {
+    return false;
+  }
+  if (!configuredOrigins) return false;
+  return configuredOrigins
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .includes(origin);
+}

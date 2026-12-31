@@ -16,6 +16,7 @@ import { useMarketTransaction } from "./use-market-transaction";
 import { assetDisplayName, cachedAssetName, loadAssetNames, rememberAssetName } from "@/lib/asset-display-name";
 import MarketTransactionStatus from "./market-transaction-status";
 import LegacyRequestRecovery from "./legacy-request-recovery";
+import { assetDetailHref, defaultCatalystRoutes, type MarketRouteMap } from "@/lib/rwa-routes";
 
 
 type ListingLayout = "card" | "list";
@@ -72,7 +73,7 @@ async function loadFractionIndex(lucid: import("@lucid-evolution/lucid").LucidEv
   }
   return index;
 }
-export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?: boolean }) {
+export default function MarketplaceWorkbench({ ownerOnly = false, routes = defaultCatalystRoutes }: { ownerOnly?: boolean; routes?: MarketRouteMap }) {
   const { address, lucid, connect, status } = useWallet();
   const [listingLayout, setListingLayout] = useState<ListingLayout>("card");
   const [listings, setListings] = useState<Listing[]>([]);
@@ -247,7 +248,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
           <strong>{tokenName} × {listing.quantity.toString()}</strong>
           <code>{listing.rwa.policyId}{listing.rwa.assetName}</code>
           {listing.fraction && <span className="marketplace-fraction-detail">Fraction of {originalName} · total supply {listing.fraction.totalFractions.toString()}</span>}
-          {listing.settlement === "direct" && <Link className="marketplace-asset-details-link" href={"/assets?asset=" + unit(listing.fraction?.original ?? listing.rwa)}>View metadata &amp; attestation ↗</Link>}
+          {listing.settlement === "direct" && <Link className="marketplace-asset-details-link" href={assetDetailHref(routes, unit(listing.fraction?.original ?? listing.rwa))}>View metadata &amp; attestation ↗</Link>}
           <span className={listing.settlement === "pool" ? "marketplace-badge pool" : "marketplace-badge"}>{listing.settlement === "pool" ? "Pool owned" : listing.settlement === "instant" ? "Instant Sell · pending" : "P2P seller"}</span>
           {(buying || purchaseSubmitted || purchaseConfirmed) && <span className={"marketplace-badge " + (purchaseConfirmed ? "purchased" : "buying")}>{purchaseConfirmed ? "Purchased · updating orderbook" : purchaseSubmitted ? "Purchase submitted · awaiting confirmation" : "Buying · awaiting wallet"}</span>}
         </div>
@@ -275,7 +276,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
   return <div className="marketplace-workbench">
     {!ownerOnly ? <MarketCatalog listings={listings} thumbnails={thumbnails} names={assetNames}
       loading={loading || (!loaded && !message)} error={!orderbookAddress ? "Marketplace deployment is not configured." : message?.kind === "error" ? message.text : ""}
-      refresh={refresh} renderActions={renderActions} purchaseState={purchaseState} /> : (
+      refresh={refresh} renderActions={renderActions} purchaseState={purchaseState} routes={routes} /> : (
     <section className="marketplace-card">
       <div className="section-heading"><div><span className="section-kicker">Your marketplace activity</span><h2>Manage your listings</h2></div><span className="step-badge">{orderbookAddress ? "Contract configured" : "Address needed"}</span></div>
       <p className="marketplace-intro">{"Update listing prices, cancel open listings and track requests awaiting operator settlement."}</p>
@@ -293,7 +294,7 @@ export default function MarketplaceWorkbench({ ownerOnly = false }: { ownerOnly?
     {ownerOnly && <LegacyRequestRecovery />}
     {ownerOnly && <section className="marketplace-listings">
       {pendingListings.length > 0 && renderSection("Pending Instant Sell", "Seller-owned escrow", pendingListings, "No pending Instant Sell listings.")}
-      {renderSection("Your direct listings", "P2P orderbook", p2pListings, "You have no open direct listings. Select an asset in Portfolio to create one.")}
+      {renderSection("Your direct listings", "P2P orderbook", p2pListings, routes.embedded ? "You have no open direct listings. Open Sell / List to create one." : "You have no open direct listings. Select an asset in Portfolio to create one.")}
     </section>}
   </div>;
 

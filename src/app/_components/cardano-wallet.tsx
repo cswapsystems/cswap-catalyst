@@ -5,6 +5,7 @@ import { useWallet } from "./wallet-context";
 import Link from "next/link";
 import HeaderDisclosure from "./header-disclosure";
 import { useState } from "react";
+import { catalystOrigin } from "@/lib/rwa-routes";
 
 function FallbackWalletSvg({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -40,15 +41,22 @@ function RecentWallets() {
     {error && <p className="header-wallet-error" role="alert">{error}</p>}</>;
 }
 
-export default function CardanoWalletButton() {
+export default function CardanoWalletButton({ embedded = false }: { embedded?: boolean }) {
   const { address, walletKey, walletName, wallets, status, error, connect, disconnect } = useWallet();
   const connectedWallet = wallets.find((wallet) => wallet.key === walletKey);
+  const fullPlatformOrigin = catalystOrigin();
 
   if (status === "connected") return <HeaderDisclosure label={<><span className="wallet-status-dot" aria-hidden="true" /><WalletBrandIcon key={connectedWallet?.icon ?? walletKey ?? "connected"} icon={connectedWallet?.icon} compact /><span className="header-wallet-label">Wallet</span><span className="header-wallet-address">{address.slice(0, 9)}…{address.slice(-5)}</span></>}>
     <span className="header-menu-label">Connected with {walletName}</span>
     <code className="header-wallet-full-address">{address}</code>
-    <Link href="/wallet">Wallet details<small>Address and connection information</small></Link>
-    <Link href="/history">Transaction activity</Link>
+    {embedded ? <>
+      <Link href="/rwa/orders">My listings &amp; requests<small>Manage active RWA sales</small></Link>
+      <a href={`${fullPlatformOrigin}/wallet`} target="_blank" rel="noreferrer">Wallet details ↗<small>Opens on full Catalyst platform</small></a>
+      <a href={`${fullPlatformOrigin}/history`} target="_blank" rel="noreferrer">Transaction activity ↗</a>
+    </> : <>
+      <Link href="/wallet">Wallet details<small>Address and connection information</small></Link>
+      <Link href="/history">Transaction activity</Link>
+    </>}
     <div className="header-menu-divider" />
     <span className="header-menu-label">Switch wallet</span>
     {wallets.filter((wallet) => wallet.key !== walletKey).map((wallet) => <button key={wallet.key} type="button" className="header-wallet-option" onClick={() => void connect(wallet.key)}><WalletBrandIcon key={wallet.icon ?? wallet.key} icon={wallet.icon} /><span className="header-wallet-option-copy"><span>{wallet.name}</span><small>Use this installed wallet</small></span></button>)}

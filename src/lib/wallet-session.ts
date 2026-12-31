@@ -2,6 +2,21 @@ import { chain, lucidNetwork, networkId } from "./cardano-network.ts";
 import type { LucidEvolution, WalletApi } from "@lucid-evolution/lucid";
 
 export const WALLET_STORAGE_KEY = "cswap.wallet." + chain;
+const CSWAP_TRADE_PERSIST_KEY = "persist:root";
+const KNOWN_TRADE_WALLET_KEYS = new Set(["lace", "eternl", "flint", "yoroi", "gerowallet", "vespr", "tokeo", "nami"]);
+
+export function readCswapTradeWalletHint(storage: Pick<Storage, "getItem">): string | null {
+  try {
+    const rawRoot = storage.getItem(CSWAP_TRADE_PERSIST_KEY);
+    if (!rawRoot) return null;
+    const root = JSON.parse(rawRoot) as { wallet?: unknown };
+    const walletNode = typeof root.wallet === "string" ? (JSON.parse(root.wallet) as { walletName?: unknown }) : (root.wallet as { walletName?: unknown } | undefined);
+    const walletName = typeof walletNode?.walletName === "string" ? walletNode.walletName.trim().toLowerCase() : "";
+    return KNOWN_TRADE_WALLET_KEYS.has(walletName) ? walletName : null;
+  } catch {
+    return null;
+  }
+}
 export type WalletSnapshot = {
   address: string;
   lucid: LucidEvolution | null;
@@ -90,7 +105,16 @@ export function createWalletSession(dependencies: Dependencies) {
     getServerSnapshot: () => initialSnapshot,
     subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener); }; },
     connect: (key?: string) => connect(key),
-    restore: () => { const key = remembered(); return key ? connect(key, true) : Promise.resolve(null); },
+    restore: () => {
+      const key = remembered();
+      if (key) return connect(key, true);
+      try {
+        const hint = readCswapTradeWalletHint(dependencies.storage());
+        return hint ? connect(hint, true) : Promise.resolve(null);
+      } catch {
+        return Promise.resolve(null);
+      }
+    },
     disconnect() { reset(); remember(null); },
     cancel: reset,
   };
