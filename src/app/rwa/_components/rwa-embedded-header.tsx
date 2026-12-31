@@ -15,7 +15,7 @@ const tradeNavItems = [
   { id: "portal", href: `${tradeBase}/portal`, label: "PORTAL", mobileLabel: "Portal", external: false, sameApp: false, isNew: false },
   { id: "sale", href: `${tradeBase}/nftsale`, label: "SALE", mobileLabel: "Sale", external: false, sameApp: false, isNew: false },
   { id: "rwa", href: "/rwa", label: "REAL WORLD ASSETS", mobileLabel: "RWA", external: false, sameApp: true, isNew: true },
-  { id: "dex", href: "https://cswap.trade", label: "DEX", mobileLabel: "DEX", external: true, sameApp: false, isNew: true },
+  { id: "dex", href: "https://cswap.trade", label: "DEX", mobileLabel: "DEX", external: true, sameApp: false, isNew: false },
 ] as const;
 
 const rwaSubNav = [
