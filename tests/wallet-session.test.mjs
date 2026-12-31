@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createWalletSession, WALLET_STORAGE_KEY } from "../src/lib/wallet-session.ts";
+import { createWalletSession, readCswapTradeWalletHint, WALLET_STORAGE_KEY } from "../src/lib/wallet-session.ts";
 
 function fixture(options = {}) {
   const values = new Map();
@@ -145,4 +145,34 @@ test("switching wallets clears the previous address while permission is pending"
   assert.equal(f.session.getSnapshot().address, "");
   await second;
   assert.equal(f.session.getSnapshot().walletKey, "yoroi");
+});
+
+test("restore falls back to cswaptrade persist:root wallet hint without prompting", async () => {
+  const f = fixture({ dependencies: {
+    extension: (key) => key === "vespr" ? {
+      name: "VESPR",
+      isEnabled: async () => true,
+      enable: async () => ({ getNetworkId: async () => 0 }),
+    } : undefined,
+  } });
+  f.values.set("persist:root", JSON.stringify({ wallet: JSON.stringify({ walletName: "vespr" }) }));
+  assert.equal(readCswapTradeWalletHint(f.dependencies.storage()), "vespr");
+  await f.session.restore();
+  assert.equal(f.session.getSnapshot().status, "connected");
+  assert.equal(f.session.getSnapshot().walletKey, "vespr");
+  assert.equal(f.calls.enable, 0);
+});
+
+test("cswaptrade wallet hint ignores none, unknown keys, malformed JSON, and never overrides explicit Catalyst choice", async () => {
+  const f = fixture({ dependencies: {
+    extension: (key) => ({ name: key, isEnabled: async () => true, enable: async () => ({ getNetworkId: async () => 0 }) }),
+  } });
+  f.values.set("persist:root", JSON.stringify({ wallet: JSON.stringify({ walletName: "none" }) }));
+  assert.equal(readCswapTradeWalletHint(f.dependencies.storage()), null);
+  f.values.set("persist:root", "{broken");
+  assert.equal(readCswapTradeWalletHint(f.dependencies.storage()), null);
+  f.values.set("persist:root", JSON.stringify({ wallet: JSON.stringify({ walletName: "vespr" }) }));
+  f.values.set(WALLET_STORAGE_KEY, "lace");
+  await f.session.restore();
+  assert.equal(f.session.getSnapshot().walletKey, "lace");
 });

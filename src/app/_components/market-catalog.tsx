@@ -6,6 +6,7 @@ import { adaUnit } from "@/lib/cardano-network";
 import { assetDisplayName } from "@/lib/asset-display-name";
 import { marketUnit, type MarketAsset } from "@/lib/marketplace";
 import type { Listing } from "./marketplace-workbench";
+import { assetDetailHref, defaultCatalystRoutes, type MarketRouteMap } from "@/lib/rwa-routes";
 import styles from "./market-catalog.module.css";
 
 const paths = {
@@ -43,10 +44,11 @@ type Props = {
   refresh: () => void;
   renderActions: (listing: Listing) => ReactNode;
   purchaseState: (listing: Listing) => { buying: boolean; purchaseSubmitted: boolean; purchaseConfirmed: boolean };
+  routes?: MarketRouteMap;
 };
 const filters = [["all", "All listings"], ["direct", "P2P"], ["pool", "Pool inventory"]] as const;
 
-export default function MarketCatalog({ listings, names, thumbnails, loading, error, refresh, renderActions, purchaseState }: Props) {
+export default function MarketCatalog({ listings, names, thumbnails, loading, error, refresh, renderActions, purchaseState, routes = defaultCatalystRoutes }: Props) {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState("all");
   const [sort, setSort] = useState("default");
@@ -87,8 +89,8 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
     <div className={styles.heading}>
       <div><h1 id="market-title">Marketplace</h1><p>Discover real-world assets and fractional tokens.</p></div>
       <div className={styles.links}>
-        <Link href="/portfolio/orders"><Icon name="tag" />My listings</Link>
-        <Link href="/my-assets"><Icon name="plus" />List an asset</Link>
+        <Link href={routes.orders}><Icon name="tag" />My listings</Link>
+        <Link href={routes.sell}><Icon name="plus" />List an asset</Link>
       </div>
     </div>
     <div className={styles.controls}>
@@ -111,7 +113,7 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
         <Storefront />
         <h2>{error ? "Listings are unavailable" : source === "pool" && !needle && listings.length ? "No pool inventory listed" : listings.length ? "No matching listings" : "No listings yet"}</h2>
         <p>{error ? "We couldn’t load the marketplace. Try refreshing in a moment." : source === "pool" && !needle && listings.length ? "Assets acquired through Instant Sell appear here once listed by the shared pool." : listings.length ? "Try another search or show all listings." : "Choose an asset in your portfolio to list it for sale."}</p>
-        {error ? <button onClick={refresh}>Try again</button> : listings.length ? <button onClick={() => {setQuery(""); setSource("all");}}>Clear filters</button> : <Link href="/my-assets">Open portfolio <Icon name="arrow"/></Link>}
+        {error ? <button onClick={refresh}>Try again</button> : listings.length ? <button onClick={() => {setQuery(""); setSource("all");}}>Clear filters</button> : <Link href={routes.sell}>{routes.embedded ? "Sell / list an asset" : "Open portfolio"} <Icon name="arrow"/></Link>}
       </>}
     </div> : <div className={list ? styles.rows : styles.grid} aria-busy={loading}>
       {results.map(item => {
@@ -119,7 +121,7 @@ export default function MarketCatalog({ listings, names, thumbnails, loading, er
         const original = item.fraction?.original;
         const name = label(item.rwa, original);
         const src = thumbnails[id] || (original && thumbnails[marketUnit(original)]);
-        const href = "/assets?asset=" + marketUnit(original ?? item.rwa);
+        const href = assetDetailHref(routes, marketUnit(original ?? item.rwa));
         const { buying, purchaseSubmitted, purchaseConfirmed } = purchaseState(item);
         const pending = buying || purchaseSubmitted;
         return <article key={item.id} className={styles.card} aria-busy={pending}>

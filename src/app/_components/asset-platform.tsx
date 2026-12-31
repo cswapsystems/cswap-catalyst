@@ -4,7 +4,7 @@ import AssetBrowser from "./asset-browser";
 import PlatformFooter from "./platform-footer";
 import PlatformHeader from "./platform-header";
 
-const assetBrowserStyles = `
+export const assetBrowserStyles = `
 .asset-browser { padding: clamp(16px, 2vw, 22px); border: 1px solid var(--line); border-radius: 10px; background: var(--cream); box-shadow: 0 22px 50px rgba(38,50,40,.07); }
 .asset-browser-head { display: flex; align-items: start; justify-content: space-between; gap: 16px; }
 .asset-browser h2 { margin-top: 4px; font-family: var(--font-financial); font-size: 22px; font-weight: 750; letter-spacing: -.5px; }

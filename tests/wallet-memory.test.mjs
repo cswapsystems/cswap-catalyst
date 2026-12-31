@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DeleteCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { createWalletMemoryStore } from "../src/lib/wallet-memory-store.ts";
-import { newWalletMemoryCookie, verifyWalletMemoryCookie, walletMemoryInput, walletMemoryPartition, WALLET_MEMORY_LIMIT } from "../src/lib/wallet-memory.ts";
+import { isAllowedWalletMemoryOrigin, newWalletMemoryCookie, verifyWalletMemoryCookie, walletMemoryInput, walletMemoryPartition, WALLET_MEMORY_LIMIT } from "../src/lib/wallet-memory.ts";
 
 const address = "addr_test1" + "q".repeat(90);
 
@@ -38,4 +38,12 @@ test("store lists, limits, updates and forgets this browser's wallets", async ()
   assert.ok(await store.remember(partition, { key: "wallet0", name: "Wallet 0", address }));
   await store.forget(partition, "wallet0", address);
   assert.equal((await store.list(partition)).length, WALLET_MEMORY_LIMIT - 1);
+});
+
+test("wallet memory origin check allows same-origin and configured proxy origins only", () => {
+  assert.equal(isAllowedWalletMemoryOrigin("https://catalyst.cswap.fi", "https://catalyst.cswap.fi/api/wallet-memory"), true);
+  assert.equal(isAllowedWalletMemoryOrigin("https://cswap.market", "https://catalyst.cswap.fi/api/wallet-memory"), false);
+  assert.equal(isAllowedWalletMemoryOrigin("https://cswap.market", "https://catalyst.cswap.fi/api/wallet-memory", "https://cswap.market, https://preprod.cswap.market"), true);
+  assert.equal(isAllowedWalletMemoryOrigin("https://evil.example", "https://catalyst.cswap.fi/api/wallet-memory", "https://cswap.market"), false);
+  assert.equal(isAllowedWalletMemoryOrigin(null, "https://catalyst.cswap.fi/api/wallet-memory", "https://cswap.market"), false);
 });
