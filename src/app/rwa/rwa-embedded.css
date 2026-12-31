@@ -110,16 +110,18 @@
 .rwa-new-pill {
   display: inline-flex;
   align-items: center;
-  height: 13px;
+  justify-content: center;
+  height: 14px;
   margin-left: 5px;
   padding: 0 5px;
   border-radius: 999px;
   background: #39fff3;
   color: #141414;
   font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   line-height: 1;
+  transform: translateY(-5px);
 }
 
 .rwa-cswap-controls {
@@ -379,6 +381,9 @@
   .rwa-mobile-drawer a.active {
     color: #39ff71;
     background: #172019;
+  }
+  .rwa-mobile-drawer .rwa-new-pill {
+    transform: none;
   }
   .rwa-subbar {
     padding: 6px 14px;
